@@ -1,5 +1,8 @@
 
-import { useLayoutEffect, useEffect, useState } from 'react'
+import { useLayoutEffect, useEffect, useState, useRef } from 'react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+
 import {
   BedDouble, Mountain, Sun, MapPin, Sprout, Footprints,
   AirVent, Droplet, WashingMachine, Wind, Tv, Fence, Car, X,
@@ -53,6 +56,47 @@ const Franja = ({ fondo = '', children }) => (
     <div className="ancho">{children}</div>
   </section>
 )
+
+// Mapa interactivo de Viñales mediante Leaflet.
+// La ubicación mostrada es orientativa, no representa
+// la dirección exacta del alojamiento.
+function MapaUbicacion() {
+  const contenedorMapa = useRef(null)
+
+  useEffect(() => {
+    if (!contenedorMapa.current) return
+
+    const mapa = L.map(contenedorMapa.current, {
+      scrollWheelZoom: false
+    }).setView([22.615, -83.7075], 14)
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19
+    }).addTo(mapa)
+
+    return () => {
+      mapa.remove()
+    }
+  }, [])
+
+  return (
+    <div
+      ref={contenedorMapa}
+      className="mapa-leaflet"
+      role="application"
+      aria-label="Mapa interactivo de Viñales, Pinar del Río, Cuba"
+      style={{
+        width: '100%',
+        height: '380px',
+        borderRadius: '12px',
+        overflow: 'hidden',
+        zIndex: 0
+      }}
+    />
+  )
+}
 
 function ModalInfo({ titulo, subtitulo, cerrar, children }) {
   useEffect(() => {
@@ -178,7 +222,7 @@ export default function Inicio({ fotos = [], ir, urlFoto }) {
       '.inicio .iconos li',
       '.inicio .tarjetas > *',
       '.inicio .dos img',
-      '.inicio .dos iframe',
+      '.inicio .mapa-leaflet',
       '.inicio .descubre-foto',
       '.inicio .final',
       '.inicio footer'
@@ -479,12 +523,7 @@ export default function Inicio({ fotos = [], ir, urlFoto }) {
             </div>
           </div>
 
-          <iframe
-            title="Mapa de Viñales, Pinar del Río"
-            loading="lazy"
-            src="https://www.openstreetmap.org/export/embed.html?bbox=-83.735,22.595,-83.680,22.635&layer=mapnik"
-            allowFullScreen
-          />
+          <MapaUbicacion />
         </div>
       </Franja>
 
