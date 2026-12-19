@@ -70,6 +70,78 @@ const formatearFechaSolicitud = (fecha) => {
   }).format(new Date(fecha))
 }
 
+// --------------------------------------------------
+// OPTIMIZACIÓN DE FOTOGRAFÍAS
+// --------------------------------------------------
+
+const optimizarFotografia = async (archivo) => {
+  if (!archivo.type.startsWith('image/')) {
+    throw new Error('El archivo seleccionado no es una imagen válida.')
+  }
+
+  if (typeof createImageBitmap !== 'function') {
+    throw new Error(
+      'Tu navegador no permite procesar esta imagen. Prueba con Chrome actualizado.'
+    )
+  }
+
+  let imagen
+
+  try {
+    imagen = await createImageBitmap(archivo)
+
+    const MAX_DIMENSION = 1600
+    const CALIDAD = 0.82
+
+    const proporcion = Math.min(
+      1,
+      MAX_DIMENSION / Math.max(imagen.width, imagen.height)
+    )
+
+    const ancho = Math.round(imagen.width * proporcion)
+    const alto = Math.round(imagen.height * proporcion)
+
+    const canvas = document.createElement('canvas')
+    canvas.width = ancho
+    canvas.height = alto
+
+    const contexto = canvas.getContext('2d')
+
+    if (!contexto) {
+      throw new Error('No se pudo preparar la imagen para comprimirla.')
+    }
+
+    contexto.drawImage(imagen, 0, 0, ancho, alto)
+
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (resultado) => {
+          if (resultado) {
+            resolve(resultado)
+          } else {
+            reject(new Error('No se pudo convertir la imagen a WebP.'))
+          }
+        },
+        'image/webp',
+        CALIDAD
+      )
+    })
+
+    const nombreBase = archivo.name.replace(/\.[^/.]+$/, '')
+
+    return new File(
+      [blob],
+      `${nombreBase}.webp`,
+      {
+        type: 'image/webp',
+        lastModified: Date.now(),
+      }
+    )
+  } finally {
+    if (imagen) imagen.close()
+  }
+}
+
 export default function Admin({ onExit }) {
   const [usuario, setUsuario] = useState(null)
   const [comprobando, setComprobando] = useState(true)
@@ -306,8 +378,6 @@ export default function Admin({ onExit }) {
     setCargando(false)
   }
 
-  // CANCELAR UNA RESERVA CONFIRMADA
-
   const cancelarReserva = async (reserva) => {
     const confirmar = window.confirm(
       `¿Estás seguro de que quieres cancelar la reserva de ${reserva.guest_name} del ${formatearFecha(reserva.check_in)} al ${formatearFecha(reserva.check_out)}?\n\nLas fechas volverán a estar disponibles en el calendario. La reserva se conservará en el historial.`
@@ -338,9 +408,58 @@ export default function Admin({ onExit }) {
     setCargando(false)
   }
 
+  // --------------------------------------------------
+  // LIMPIAR HISTORIAL DE RESERVAS FINALIZADAS
+  // --------------------------------------------------
+
+  const limpiarHistorial = async () => {
+  const finalizadas = reservas.filter(
+    (reserva) =>
+      reserva.status === 'rejected' ||
+      reserva.status === 'cancelled'
+  )
+
+  if (finalizadas.length === 0) {
+    setMensaje('No hay reservas rechazadas o canceladas para eliminar.')
+    return
+  }
+
+  const confirmar = window.confirm(
+    `Vas a eliminar permanentemente ${finalizadas.length} reservas finalizadas.\n\n` +
+    'Solo se eliminarán las rechazadas y canceladas.\n' +
+    'Las pendientes y confirmadas se conservarán.\n\n' +
+    'Esta acción no se puede deshacer.\n\n¿Quieres continuar?'
+  )
+
+  if (!confirmar) return
+
+  setCargando(true)
+  setMensaje('Limpiando historial...')
+
+  const { data, error: errorLimpieza } = await supabase.rpc(
+    'clear_reservation_history'
+  )
+
+  if (errorLimpieza) {
+    setMensaje('No se pudo limpiar el historial: ' + errorLimpieza.message)
+  } else {
+    setMensaje(
+      `Historial limpiado correctamente. Se eliminaron ${data} reservas finalizadas.`
+    )
+
+    await cargarReservas()
+  }
+
+  setCargando(false)
+}
+
   const reservasFiltradas = filtroReservas === 'todas'
     ? reservas
     : reservas.filter((r) => r.status === filtroReservas)
+
+  const cantidadFinalizadas = reservas.filter(
+    (r) => r.status === 'rejected' || r.status === 'cancelled'
+  ).length
 
   // --------------------------------------------------
   // GESTIÓN DE GALERÍA
@@ -361,62 +480,84 @@ export default function Admin({ onExit }) {
     if (!categoriaElegida) return
 
     setSubiendo(true)
-    setMensaje('')
+    setMensaje('Optimizando fotografía...')
 
-    const extension = archivo.name.includes('.')
-      ? archivo.name.split('.').pop().toLowerCase()
-      : 'jpg'
+    try {
+      const fotoOptimizada = await optimizarFotografia(archivo)
 
-    const nombreArchivo = `${crypto.randomUUID()}.${extension}`
-    const ruta = `${categoriaElegida.folder}/${nombreArchivo}`
+      const tamanoOriginal = (archivo.size / 1024).toFixed(0)
+      const tamanoOptimizado = (fotoOptimizada.size / 1024).toFixed(0)
 
-    const { error: errorStorage } = await supabase.storage
-      .from('gallery')
-      .upload(ruta, archivo, {
-        cacheControl: '3600',
-        upsert: false,
-        contentType: archivo.type || undefined,
-      })
+      const nombreArchivo = `${crypto.randomUUID()}.webp`
+      const ruta = `${categoriaElegida.folder}/${nombreArchivo}`
 
-    if (errorStorage) {
-      setMensaje('No se pudo subir la fotografía: ' + errorStorage.message)
+      setMensaje(
+        `Subiendo fotografía optimizada (${tamanoOriginal} KB → ${tamanoOptimizado} KB)...`
+      )
+
+      const { error: errorStorage } = await supabase.storage
+        .from('gallery')
+        .upload(ruta, fotoOptimizada, {
+          cacheControl: '3600',
+          upsert: false,
+          contentType: 'image/webp',
+        })
+
+      if (errorStorage) {
+        throw new Error(
+          'No se pudo subir la fotografía: ' + errorStorage.message
+        )
+      }
+
+      const siguienteOrden = fotos.length
+        ? Math.max(...fotos.map((f) => Number(f.sort_order) || 0)) + 1
+        : 1
+
+      const { error: errorRegistro } = await supabase
+        .from('gallery_images')
+        .insert({
+          category: categoria,
+          storage_path: ruta,
+          is_visible: true,
+          sort_order: siguienteOrden,
+          alt_text: textoAlternativo.trim() || archivo.name,
+          caption: descripcion.trim() || null,
+        })
+
+      if (errorRegistro) {
+        await supabase.storage.from('gallery').remove([ruta])
+
+        throw new Error(
+          'La foto se subió, pero no se pudo registrar: ' + errorRegistro.message
+        )
+      }
+
+      const ahorro = Math.max(
+        0,
+        Math.round((1 - fotoOptimizada.size / archivo.size) * 100)
+      )
+
+      setMensaje(
+        `Fotografía subida correctamente en WebP. ${tamanoOriginal} KB → ${tamanoOptimizado} KB. Reducción: ${ahorro}%.`
+      )
+
+      setArchivo(null)
+      setTextoAlternativo('')
+      setDescripcion('')
+
+      if (inputArchivo.current) {
+        inputArchivo.current.value = ''
+      }
+
+      await cargarGaleria()
+    } catch (errorSubida) {
+      setMensaje(
+        errorSubida.message ||
+        'Ocurrió un error al optimizar o subir la fotografía.'
+      )
+    } finally {
       setSubiendo(false)
-      return
     }
-
-    const siguienteOrden = fotos.length
-      ? Math.max(...fotos.map((f) => Number(f.sort_order) || 0)) + 1
-      : 1
-
-    const { error: errorRegistro } = await supabase
-      .from('gallery_images')
-      .insert({
-        category: categoria,
-        storage_path: ruta,
-        is_visible: true,
-        sort_order: siguienteOrden,
-        alt_text: textoAlternativo.trim() || archivo.name,
-        caption: descripcion.trim() || null,
-      })
-
-    if (errorRegistro) {
-      await supabase.storage.from('gallery').remove([ruta])
-      setMensaje('La foto se subió, pero no se pudo registrar: ' + errorRegistro.message)
-      setSubiendo(false)
-      return
-    }
-
-    setMensaje('Fotografía subida correctamente.')
-    setArchivo(null)
-    setTextoAlternativo('')
-    setDescripcion('')
-
-    if (inputArchivo.current) {
-      inputArchivo.current.value = ''
-    }
-
-    await cargarGaleria()
-    setSubiendo(false)
   }
 
   const eliminarFoto = async (foto) => {
@@ -594,12 +735,25 @@ export default function Admin({ onExit }) {
               </p>
             </div>
 
-            <button
-              className="admin-boton-secundario"
-              onClick={cargarReservas}
-            >
-              <RefreshCw size={16} /> Actualizar
-            </button>
+            <div className="admin-acciones">
+              <button
+                className="admin-boton-secundario"
+                onClick={cargarReservas}
+                disabled={cargando}
+              >
+                <RefreshCw size={16} /> Actualizar
+              </button>
+
+              <button
+                className="admin-rechazar"
+                onClick={limpiarHistorial}
+                disabled={cargando || cantidadFinalizadas === 0}
+                title="Eliminar reservas rechazadas y canceladas"
+              >
+                <Trash2 size={16} />
+                Limpiar historial ({cantidadFinalizadas})
+              </button>
+            </div>
           </div>
 
           <div className="admin-contadores">
@@ -844,7 +998,10 @@ export default function Admin({ onExit }) {
               <ImagePlus size={22} />
               <div>
                 <h3>Añadir fotografía</h3>
-                <p>La imagen se guardará en Supabase y aparecerá en la galería.</p>
+                <p>
+                  Las imágenes se convierten automáticamente a WebP y se optimizan
+                  antes de subirlas a Supabase (máximo 1600 px, calidad 82 %).
+                </p>
               </div>
             </div>
 
@@ -896,7 +1053,7 @@ export default function Admin({ onExit }) {
               disabled={subiendo}
             >
               <Upload size={17} />
-              {subiendo ? 'Subiendo fotografía...' : 'Subir fotografía'}
+              {subiendo ? 'Optimizando y subiendo...' : 'Subir fotografía'}
             </button>
           </form>
 
