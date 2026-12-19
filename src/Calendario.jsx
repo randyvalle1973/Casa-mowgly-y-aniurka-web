@@ -7,6 +7,10 @@ import {
 import { supabase } from './supabase'
 import { CONTACTO, MAX_HUESPEDES } from './contenido'
 
+// Límites de las reservas.
+const MAX_BEBES = 2
+const MAX_NOCHES = 7
+
 // Todas las fechas se calculan usando la hora de Cuba.
 const HOY = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Havana',
@@ -292,6 +296,12 @@ export default function Calendario() {
       datos.check_out <= datos.check_in
     ) {
       nuevosErrores.check_out = 'La salida debe ser posterior a la entrada.'
+    } else if (
+      datos.check_in &&
+      datos.check_out > sumar(datos.check_in, MAX_NOCHES)
+    ) {
+      nuevosErrores.check_out =
+        `La estancia máxima permitida es de ${MAX_NOCHES} noches.`
     }
 
     if (!datos.guest_name.trim()) {
@@ -318,8 +328,13 @@ export default function Calendario() {
       nuevosErrores.children = 'Introduce una cantidad válida.'
     }
 
-    if (+datos.babies < 0 || !Number.isInteger(+datos.babies)) {
-      nuevosErrores.babies = 'Introduce una cantidad válida.'
+    if (
+      +datos.babies < 0 ||
+      !Number.isInteger(+datos.babies) ||
+      +datos.babies > MAX_BEBES
+    ) {
+      nuevosErrores.babies =
+        `Se permite un máximo de ${MAX_BEBES} bebés.`
     }
 
     if (+datos.adults + +datos.children > MAX_HUESPEDES) {
@@ -632,6 +647,9 @@ export default function Calendario() {
 
                     {campo('Salida *', 'check_out', 'date', {
                       min: sumar(datos.check_in || HOY, 1),
+                      max: datos.check_in
+                        ? sumar(datos.check_in, MAX_NOCHES)
+                        : undefined,
                       required: true,
                     })}
                   </div>
@@ -648,10 +666,16 @@ export default function Calendario() {
                       max: MAX_HUESPEDES - 1,
                     })}
 
-                    {campo('Bebés', 'babies', 'number', {
+                    {campo('Bebés (máximo 2)', 'babies', 'number', {
                       min: 0,
+                      max: MAX_BEBES,
+                      step: 1,
                     })}
                   </div>
+
+                  <p className="reserva-nota">
+                    La estancia máxima permitida es de {MAX_NOCHES} noches.
+                  </p>
                 </div>
 
                 <div className="reserva-grupo">
