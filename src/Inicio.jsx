@@ -118,11 +118,11 @@ export default function Inicio({ fotos = [], ir, urlFoto }) {
 
   const cerrarModal = () => setModalActivo(null)
 
-  // Fotografías locales de Viñales.
+  // Fotografías locales de Viñales en formato WebP.
   const paisajes = [
-    '/paisaje%201.jpg',
-    '/paisaje%202.jpg',
-    '/paisaje%203.jpg'
+    '/paisaje%201.webp',
+    '/paisaje%202.webp',
+    '/paisaje%203.webp'
   ]
 
   const cambiarPaisaje = (direccion) => {
@@ -239,8 +239,11 @@ export default function Inicio({ fotos = [], ir, urlFoto }) {
           <div className="hero-imagen">
             <img
               className="portada"
-              src="/portada.jpg"
+              src="/portada.webp"
               alt="Terraza de Casa Mowgly y Aniurka"
+              fetchPriority="high"
+              loading="eager"
+              decoding="async"
             />
             <span className="hero-sello">Tu estancia en Viñales</span>
           </div>
@@ -252,9 +255,10 @@ export default function Inicio({ fotos = [], ir, urlFoto }) {
         <div className="dos alojamiento-grid">
           <div className="alojamiento-imagen">
             <img
-              src="/casa.jpg"
+              src="/casa.webp"
               alt="Casa Mowgly y Aniurka"
               loading="lazy"
+              decoding="async"
             />
           </div>
 
@@ -308,7 +312,12 @@ export default function Inicio({ fotos = [], ir, urlFoto }) {
                 onClick={() => ir('galeria')}
               >
                 {imagen ? (
-                  <img src={imagen} alt={titulo} loading="lazy" />
+                  <img
+                    src={imagen}
+                    alt={titulo}
+                    loading="lazy"
+                    decoding="async"
+                  />
                 ) : (
                   <span className="vacia" aria-hidden="true" />
                 )}
@@ -373,6 +382,7 @@ export default function Inicio({ fotos = [], ir, urlFoto }) {
                 src={paisajes[paisajeActual]}
                 alt={`Paisaje de Viñales ${paisajeActual + 1}`}
                 loading="lazy"
+                decoding="async"
               />
 
               <button

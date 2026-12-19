@@ -21,14 +21,14 @@ const CANALES = [
     clase: 'contacto-whatsapp'
   },
   {
-  id: 'gmail',
-  titulo: 'Correo electrónico',
-  descripcion: 'Para consultas, solicitudes y cualquier información.',
-  detalle: CONTACTO.gmail,
-  enlace: `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(CONTACTO.gmail)}`,
-  icono: Mail,
-  clase: 'contacto-correo'
-},
+    id: 'gmail',
+    titulo: 'Correo electrónico',
+    descripcion: 'Para consultas, solicitudes y cualquier información.',
+    detalle: CONTACTO.gmail,
+    enlace: `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(CONTACTO.gmail)}`,
+    icono: Mail,
+    clase: 'contacto-correo'
+  },
   ...(CONTACTO.telegram
     ? [{
         id: 'telegram',
@@ -68,8 +68,10 @@ export default function Contactenos() {
 
         <div className="contacto-hero-imagen">
           <img
-            src="/contacto.jpg"
+            src="/contacto.webp"
             alt="Terraza de Casa Mowgly y Aniurka en Viñales"
+            loading="lazy"
+            decoding="async"
           />
         </div>
       </div>
