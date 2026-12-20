@@ -60,15 +60,15 @@ export default function Contactenos() {
       icono: MessageCircle,
       clase: 'contacto-whatsapp'
     },
-   {
-  id: 'gmail',
-  titulo: idioma === 'en' ? 'Email' : 'Correo electrónico',
-  descripcion: t.email,
-  detalle: CONTACTO.gmail,
-  enlace: `mailto:${CONTACTO.gmail}`,
-  icono: Mail,
-  clase: 'contacto-correo'
-},
+    {
+      id: 'gmail',
+      titulo: idioma === 'en' ? 'Email' : 'Correo electrónico',
+      descripcion: t.email,
+      detalle: CONTACTO.gmail,
+      enlace: `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(CONTACTO.gmail)}`,
+      icono: Mail,
+      clase: 'contacto-correo'
+    },
     ...(CONTACTO.telegram
       ? [{
           id: 'telegram',
@@ -128,10 +128,10 @@ export default function Contactenos() {
             return (
               <a
                 key={canal.id}
-  href={canal.enlace}
-  target={canal.id === 'gmail' ? undefined : '_blank'}
-  rel={canal.id === 'gmail' ? undefined : 'noopener noreferrer'}
-  className={`contacto-tarjeta ${canal.clase}`}
+                href={canal.enlace}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`contacto-tarjeta ${canal.clase}`}
               >
                 <div className="contacto-tarjeta-icono">
                   <Icono size={25} strokeWidth={1.7} />
