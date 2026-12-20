@@ -74,7 +74,7 @@ const formatearFechaSolicitud = (fecha) => {
 }
 
 // --------------------------------------------------
-// FUNCIONES DE FECHAS DEL CALENDARIO
+// FUNCIONES DE FECHAS
 // --------------------------------------------------
 
 const fechaLocalISO = (fecha) => {
@@ -87,7 +87,6 @@ const fechaLocalISO = (fecha) => {
 
 const sumarDias = (fecha, cantidad) => {
   const [anio, mes, dia] = fecha.split('-').map(Number)
-
   const resultado = new Date(Date.UTC(anio, mes - 1, dia + cantidad))
 
   return resultado.toISOString().slice(0, 10)
@@ -113,11 +112,8 @@ const obtenerNombreMes = (fecha) => {
 const obtenerDiasMes = (fecha) => {
   const anio = fecha.getFullYear()
   const mes = fecha.getMonth()
-
   const primerDia = new Date(anio, mes, 1)
   const cantidadDias = new Date(anio, mes + 1, 0).getDate()
-
-  // Lunes = 0, domingo = 6
   const desplazamiento = (primerDia.getDay() + 6) % 7
 
   return [
@@ -222,7 +218,7 @@ export default function Admin({ onExit }) {
   const [filtro, setFiltro] = useState('todas')
   const [filtroReservas, setFiltroReservas] = useState('todas')
 
-  // Estado del calendario administrativo
+  // Calendario administrativo y bloqueos manuales
   const [bloqueos, setBloqueos] = useState([])
   const [mesCalendario, setMesCalendario] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1)
@@ -230,6 +226,15 @@ export default function Admin({ onExit }) {
   const [fechaInicioBloqueo, setFechaInicioBloqueo] = useState('')
   const [fechaFinBloqueo, setFechaFinBloqueo] = useState('')
   const [procesandoBloqueo, setProcesandoBloqueo] = useState(false)
+
+  // Liberación de noches individuales
+  const [diasLiberados, setDiasLiberados] = useState([])
+  const [mostrarLiberarDias, setMostrarLiberarDias] = useState(false)
+  const [mesLiberacion, setMesLiberacion] = useState(
+    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  )
+  const [diasSeleccionadosLiberacion, setDiasSeleccionadosLiberacion] = useState([])
+  const [procesandoLiberacion, setProcesandoLiberacion] = useState(false)
 
   const inputArchivo = useRef(null)
 
@@ -307,6 +312,7 @@ export default function Admin({ onExit }) {
           setReservas([])
           setFotos([])
           setBloqueos([])
+          setDiasLiberados([])
           setResenas([])
         }
       }
@@ -328,6 +334,7 @@ export default function Admin({ onExit }) {
     cargarReservas()
     cargarGaleria()
     cargarBloqueos()
+    cargarDiasLiberados()
     cargarResenas()
 
     const canal = supabase
@@ -341,6 +348,7 @@ export default function Admin({ onExit }) {
         },
         () => {
           cargarReservas()
+          cargarDiasLiberados()
         }
       )
       .on(
@@ -436,6 +444,25 @@ export default function Admin({ onExit }) {
     }
 
     setFotos(data || [])
+  }
+
+  // --------------------------------------------------
+  // CARGAR NOCHES LIBERADAS
+  // --------------------------------------------------
+
+  const cargarDiasLiberados = async () => {
+    const { data, error: errorDias } = await supabase.rpc(
+      'admin_get_released_reservation_days'
+    )
+
+    if (errorDias) {
+      setMensaje(
+        'No se pudieron cargar las noches liberadas: ' + errorDias.message
+      )
+      return
+    }
+
+    setDiasLiberados(data || [])
   }
 
   // --------------------------------------------------
@@ -536,9 +563,6 @@ export default function Admin({ onExit }) {
       return
     }
 
-    // La interfaz selecciona ambos días de forma inclusiva.
-    // La base de datos utiliza el intervalo [inicio, fin).
-    // Por eso sumamos un día a la fecha final.
     const fechaFinalExclusiva = sumarDias(fechaFinalSeleccionada, 1)
 
     const descripcionRango =
@@ -612,11 +636,27 @@ export default function Admin({ onExit }) {
     ))
   }
 
-  const obtenerEstadoDia = (fecha) => {
-    const reservaConfirmada = reservas.find((reserva) =>
+  const cambiarMesLiberacion = (cantidad) => {
+    setMesLiberacion((actual) => (
+      new Date(actual.getFullYear(), actual.getMonth() + cantidad, 1)
+    ))
+  }
+
+  // Devuelve la reserva confirmada que ocupa una noche concreta.
+  // Una noche previamente liberada no se considera ocupada.
+  const obtenerReservaConfirmadaDeDia = (fecha) => {
+    return reservas.find((reserva) =>
       reserva.status === 'confirmed' &&
-      fechaDentroDeRango(fecha, reserva.check_in, reserva.check_out)
+      fechaDentroDeRango(fecha, reserva.check_in, reserva.check_out) &&
+      !diasLiberados.some((dia) =>
+        dia.reservation_id === reserva.id &&
+        dia.released_date === fecha
+      )
     )
+  }
+
+  const obtenerEstadoDia = (fecha) => {
+    const reservaConfirmada = obtenerReservaConfirmadaDeDia(fecha)
 
     if (reservaConfirmada) return 'confirmado'
 
@@ -635,6 +675,131 @@ export default function Admin({ onExit }) {
 
     return 'disponible'
   }
+
+  // --------------------------------------------------
+  // SELECCIÓN Y LIBERACIÓN DE NOCHES
+  // --------------------------------------------------
+
+  const abrirLiberacionDias = () => {
+    setDiasSeleccionadosLiberacion([])
+    setMesLiberacion(
+      new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+    )
+    setMostrarLiberarDias(true)
+    setMensaje('')
+    cargarDiasLiberados()
+  }
+
+  const cerrarLiberacionDias = () => {
+    if (procesandoLiberacion) return
+
+    setMostrarLiberarDias(false)
+    setDiasSeleccionadosLiberacion([])
+  }
+
+  const seleccionarDiaLiberacion = (fecha) => {
+    const reserva = obtenerReservaConfirmadaDeDia(fecha)
+
+    if (!reserva) return
+
+    const yaLiberado = diasLiberados.some((dia) =>
+      dia.reservation_id === reserva.id &&
+      dia.released_date === fecha
+    )
+
+    if (yaLiberado) return
+
+    setDiasSeleccionadosLiberacion((actuales) => (
+      actuales.includes(fecha)
+        ? actuales.filter((dia) => dia !== fecha)
+        : [...actuales, fecha].sort()
+    ))
+  }
+
+  const liberarDiasSeleccionados = async () => {
+    if (diasSeleccionadosLiberacion.length === 0) {
+      setMensaje('Selecciona al menos una noche para liberar.')
+      return
+    }
+
+    // Agrupamos las noches seleccionadas por reserva.
+    const grupos = {}
+
+    diasSeleccionadosLiberacion.forEach((fecha) => {
+      const reserva = obtenerReservaConfirmadaDeDia(fecha)
+
+      if (!reserva) return
+
+      if (!grupos[reserva.id]) {
+        grupos[reserva.id] = []
+      }
+
+      grupos[reserva.id].push(fecha)
+    })
+
+    const idsReservas = Object.keys(grupos)
+
+    if (idsReservas.length === 0) {
+      setMensaje(
+        'Las fechas seleccionadas ya no pertenecen a reservas confirmadas. Actualiza el calendario.'
+      )
+      await cargarDiasLiberados()
+      await cargarReservas()
+      return
+    }
+
+    setProcesandoLiberacion(true)
+    setMensaje('')
+
+    let totalLiberadas = 0
+    const errores = []
+
+    // Se ejecuta una llamada por reserva para mantener
+    // correctamente asociadas las noches a su reserva original.
+    for (const reservaId of idsReservas) {
+      const fechas = grupos[reservaId]
+
+      const { data, error: errorLiberacion } = await supabase.rpc(
+        'admin_release_reservation_days',
+        {
+          p_reservation_id: reservaId,
+          p_dates: fechas,
+        }
+      )
+
+      if (errorLiberacion) {
+        errores.push(
+          `Reserva ${reservaId.slice(0, 8)}: ${errorLiberacion.message}`
+        )
+      } else {
+        totalLiberadas += Number(data) || 0
+      }
+    }
+
+    await cargarDiasLiberados()
+    await cargarReservas()
+
+    if (errores.length > 0) {
+      setMensaje(
+        `Se liberaron ${totalLiberadas} noches correctamente. Algunas fechas no pudieron procesarse: ${errores.join(' | ')}`
+      )
+    } else {
+      setMensaje(
+        totalLiberadas > 0
+          ? `Se liberaron correctamente ${totalLiberadas} ${totalLiberadas === 1 ? 'noche' : 'noches'}. Las reservas originales permanecen confirmadas.`
+          : 'Las fechas seleccionadas ya estaban liberadas.'
+      )
+
+      setMostrarLiberarDias(false)
+      setDiasSeleccionadosLiberacion([])
+    }
+
+    setProcesandoLiberacion(false)
+  }
+
+  // --------------------------------------------------
+  // CALENDARIO PRINCIPAL
+  // --------------------------------------------------
 
   const renderCalendarioAdmin = () => {
     const dias = obtenerDiasMes(mesCalendario)
@@ -770,6 +935,221 @@ export default function Admin({ onExit }) {
   }
 
   // --------------------------------------------------
+  // CALENDARIO DEL MODAL DE LIBERACIÓN
+  // --------------------------------------------------
+
+  const renderCalendarioLiberacion = () => {
+    const dias = obtenerDiasMes(mesLiberacion)
+    const hoy = fechaLocalISO(new Date())
+
+    return (
+      <div style={{ width: '100%' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            marginBottom: 18,
+          }}
+        >
+          <button
+            type="button"
+            className="admin-boton-secundario"
+            onClick={() => cambiarMesLiberacion(-1)}
+            aria-label="Mes anterior"
+            disabled={procesandoLiberacion}
+          >
+            <ChevronLeft size={19} />
+          </button>
+
+          <h3
+            style={{
+              margin: 0,
+              textTransform: 'capitalize',
+              fontSize: 18,
+              textAlign: 'center',
+            }}
+          >
+            {obtenerNombreMes(mesLiberacion)}
+          </h3>
+
+          <button
+            type="button"
+            className="admin-boton-secundario"
+            onClick={() => cambiarMesLiberacion(1)}
+            aria-label="Mes siguiente"
+            disabled={procesandoLiberacion}
+          >
+            <ChevronRight size={19} />
+          </button>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+            gap: 7,
+          }}
+        >
+          {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((dia) => (
+            <div
+              key={dia}
+              style={{
+                textAlign: 'center',
+                fontSize: 12,
+                fontWeight: 700,
+                color: '#77766e',
+                padding: '7px 0',
+              }}
+            >
+              {dia}
+            </div>
+          ))}
+
+          {dias.map((dia, indice) => {
+            if (!dia) {
+              return <div key={`vacio-${indice}`} />
+            }
+
+            const fecha = fechaLocalISO(
+              new Date(
+                mesLiberacion.getFullYear(),
+                mesLiberacion.getMonth(),
+                dia
+              )
+            )
+
+            const reserva = reservas.find((item) =>
+              item.status === 'confirmed' &&
+              fechaDentroDeRango(fecha, item.check_in, item.check_out)
+            )
+
+            const yaLiberado = reserva && diasLiberados.some((item) =>
+              item.reservation_id === reserva.id &&
+              item.released_date === fecha
+            )
+
+            const bloqueoManual = bloqueos.some((item) =>
+              fechaDentroDeRango(fecha, item.start_date, item.end_date)
+            )
+
+            const seleccionable = Boolean(reserva) &&
+              !yaLiberado &&
+              !bloqueoManual
+
+            const seleccionado = diasSeleccionadosLiberacion.includes(fecha)
+            const esHoy = fecha === hoy
+
+            let fondo = '#f1f1ed'
+            let color = '#aaa99f'
+            let borde = '1px solid #e5e4de'
+            let cursor = 'not-allowed'
+
+            if (reserva && !yaLiberado && !bloqueoManual) {
+              fondo = '#e1ebf5'
+              color = '#315b80'
+              borde = '1px solid #b9d0e4'
+              cursor = 'pointer'
+            } else if (yaLiberado) {
+              fondo = '#edf5e9'
+              color = '#477044'
+              borde = '1px solid #c9dfc0'
+            } else if (bloqueoManual) {
+              fondo = '#f9e5e2'
+              color = '#9a3029'
+              borde = '1px solid #e9b9b2'
+            }
+
+            if (seleccionado) {
+              fondo = '#667b55'
+              color = '#ffffff'
+              borde = '2px solid #4e6240'
+            }
+
+            return (
+              <button
+                type="button"
+                key={fecha}
+                disabled={!seleccionable || procesandoLiberacion}
+                onClick={() => seleccionarDiaLiberacion(fecha)}
+                title={
+                  yaLiberado
+                    ? `${formatearFecha(fecha)} · Ya liberada`
+                    : bloqueoManual
+                      ? `${formatearFecha(fecha)} · Bloqueo manual`
+                      : reserva
+                        ? `${formatearFecha(fecha)} · ${reserva.guest_name} · ${seleccionado ? 'Seleccionada' : 'Pulsa para seleccionar'}`
+                        : `${formatearFecha(fecha)} · Sin reserva confirmada`
+                }
+                style={{
+                  minWidth: 0,
+                  width: '100%',
+                  aspectRatio: '1 / 1',
+                  borderRadius: 11,
+                  border: borde,
+                  background: fondo,
+                  color,
+                  fontWeight: seleccionado || esHoy ? 800 : 600,
+                  fontSize: 14,
+                  cursor,
+                  transition: 'background .15s ease, border .15s ease',
+                  outline: esHoy && !seleccionado ? '2px solid #c69b42' : 'none',
+                  outlineOffset: 1,
+                }}
+              >
+                {dia}
+              </button>
+            )
+          })}
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '10px 16px',
+            marginTop: 18,
+            paddingTop: 15,
+            borderTop: '1px solid #e9e5dc',
+          }}
+        >
+          {[
+            ['#e1ebf5', '#315b80', 'Ocupada por reserva'],
+            ['#667b55', '#ffffff', 'Seleccionada'],
+            ['#edf5e9', '#477044', 'Ya liberada'],
+            ['#f9e5e2', '#9a3029', 'Bloqueo manual'],
+            ['#f1f1ed', '#aaa99f', 'Disponible'],
+          ].map(([fondo, color, texto]) => (
+            <span
+              key={texto}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 11,
+                color: '#65645e',
+              }}
+            >
+              <i
+                style={{
+                  width: 11,
+                  height: 11,
+                  borderRadius: 3,
+                  background: fondo,
+                  border: `1px solid ${color}`,
+                  display: 'inline-block',
+                }}
+              />
+              {texto}
+            </span>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  // --------------------------------------------------
   // GESTIÓN DE RESERVAS
   // --------------------------------------------------
 
@@ -832,13 +1212,14 @@ export default function Admin({ onExit }) {
       )
 
       await cargarReservas()
+      await cargarDiasLiberados()
     }
 
     setCargando(false)
   }
 
   // --------------------------------------------------
-  // LIMPIAR HISTORIAL DE RESERVAS FINALIZADAS
+  // LIMPIAR HISTORIAL
   // --------------------------------------------------
 
   const limpiarHistorial = async () => {
@@ -877,6 +1258,7 @@ export default function Admin({ onExit }) {
       )
 
       await cargarReservas()
+      await cargarDiasLiberados()
     }
 
     setCargando(false)
@@ -1697,21 +2079,35 @@ export default function Admin({ onExit }) {
               </span>
               <h2>Calendario de disponibilidad</h2>
               <p>
-                Consulta las reservas y bloquea manualmente los días que no quieras ofrecer.
+                Consulta las reservas, libera noches individuales y bloquea manualmente
+                los días que no quieras ofrecer.
               </p>
             </div>
 
-            <button
-              className="admin-boton-secundario"
-              onClick={() => {
-                cargarReservas()
-                cargarBloqueos()
-              }}
-              disabled={procesandoBloqueo}
-            >
-              <RefreshCw size={16} />
-              Actualizar
-            </button>
+            <div className="admin-acciones">
+              <button
+                className="admin-boton-secundario"
+                onClick={async () => {
+                  await cargarReservas()
+                  await cargarBloqueos()
+                  await cargarDiasLiberados()
+                }}
+                disabled={procesandoBloqueo || cargando || procesandoLiberacion}
+              >
+                <RefreshCw size={16} />
+                Actualizar
+              </button>
+
+              <button
+                type="button"
+                className="admin-rechazar"
+                onClick={abrirLiberacionDias}
+                disabled={procesandoLiberacion}
+              >
+                <CalendarDays size={16} />
+                Liberar noches individuales
+              </button>
+            </div>
           </div>
 
           <div className="admin-calendario-layout">
@@ -1726,8 +2122,9 @@ export default function Admin({ onExit }) {
                   pulsa una sola fecha.
                 </p>
                 <p>
-                  El calendario muestra el día de salida de una reserva como
-                  disponible, ya que esa fecha no corresponde a una noche ocupada.
+                  Las noches liberadas de reservas confirmadas aparecen como
+                  disponibles. El día de salida de una reserva tampoco se considera
+                  una noche ocupada.
                 </p>
               </div>
             </div>
@@ -1793,6 +2190,8 @@ export default function Admin({ onExit }) {
             </aside>
           </div>
 
+          {/* LISTADO DE BLOQUEOS MANUALES */}
+
           <div className="admin-bloqueos-lista">
             <div className="admin-galeria-cabecera">
               <div>
@@ -1846,6 +2245,257 @@ export default function Admin({ onExit }) {
               </div>
             )}
           </div>
+
+          {/* MODAL PARA LIBERAR NOCHES INDIVIDUALES */}
+
+          {mostrarLiberarDias && (
+            <div
+              role="presentation"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) {
+                  cerrarLiberacionDias()
+                }
+              }}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 1000,
+                background: 'rgba(25, 35, 28, .62)',
+                display: 'grid',
+                placeItems: 'center',
+                padding: 16,
+                overflowY: 'auto',
+                backdropFilter: 'blur(3px)',
+              }}
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="titulo-modal-liberacion"
+                style={{
+                  width: 'min(720px, 100%)',
+                  maxHeight: 'calc(100vh - 32px)',
+                  overflowY: 'auto',
+                  background: '#fffefc',
+                  borderRadius: 22,
+                  padding: 'clamp(18px, 4vw, 30px)',
+                  boxShadow: '0 24px 80px rgba(0,0,0,.24)',
+                  color: '#344236',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    gap: 16,
+                    marginBottom: 10,
+                  }}
+                >
+                  <div>
+                    <span
+                      className="admin-sobrelinea"
+                      style={{ color: '#667b55' }}
+                    >
+                      GESTIÓN DE DISPONIBILIDAD
+                    </span>
+                    <h2
+                      id="titulo-modal-liberacion"
+                      style={{
+                        fontSize: 'clamp(21px, 4vw, 27px)',
+                        margin: '7px 0',
+                      }}
+                    >
+                      Liberar noches ocupadas
+                    </h2>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={cerrarLiberacionDias}
+                    disabled={procesandoLiberacion}
+                    aria-label="Cerrar ventana"
+                    style={{
+                      border: '1px solid #e8e4da',
+                      background: '#f8f6f0',
+                      color: '#596650',
+                      borderRadius: 10,
+                      width: 38,
+                      height: 38,
+                      display: 'grid',
+                      placeItems: 'center',
+                      flexShrink: 0,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <X size={19} />
+                  </button>
+                </div>
+
+                <p
+                  style={{
+                    color: '#77766e',
+                    fontSize: 14,
+                    lineHeight: 1.6,
+                    margin: '0 0 20px',
+                  }}
+                >
+                  Selecciona directamente en el calendario las noches que quieras
+                  liberar. Puedes elegir días consecutivos o separados. Las reservas
+                  originales permanecerán confirmadas.
+                </p>
+
+                {renderCalendarioLiberacion()}
+
+                <div
+                  style={{
+                    marginTop: 22,
+                    padding: 16,
+                    borderRadius: 14,
+                    background: '#f7f5ef',
+                    border: '1px solid #ebe7dd',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      marginBottom: 10,
+                    }}
+                  >
+                    <strong style={{ fontSize: 14 }}>
+                      Noches seleccionadas
+                    </strong>
+                    <span
+                      style={{
+                        background: '#667b55',
+                        color: '#fff',
+                        borderRadius: 20,
+                        padding: '4px 10px',
+                        fontSize: 12,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {diasSeleccionadosLiberacion.length}
+                    </span>
+                  </div>
+
+                  {diasSeleccionadosLiberacion.length === 0 ? (
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: 13,
+                        color: '#858278',
+                      }}
+                    >
+                      Todavía no has seleccionado ninguna noche. Pulsa los días
+                      azules del calendario.
+                    </p>
+                  ) : (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 7,
+                      }}
+                    >
+                      {diasSeleccionadosLiberacion.map((fecha) => (
+                        <span
+                          key={fecha}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            background: '#e7eddf',
+                            color: '#405a38',
+                            border: '1px solid #d3dfc9',
+                            borderRadius: 8,
+                            padding: '6px 9px',
+                            fontSize: 12,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {formatearFecha(fecha)}
+                          <button
+                            type="button"
+                            disabled={procesandoLiberacion}
+                            onClick={() => seleccionarDiaLiberacion(fecha)}
+                            aria-label={`Quitar ${formatearFecha(fecha)} de la selección`}
+                            style={{
+                              border: 0,
+                              padding: 0,
+                              background: 'transparent',
+                              color: '#526c49',
+                              display: 'grid',
+                              placeItems: 'center',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <X size={13} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'flex-end',
+                    gap: 10,
+                    marginTop: 20,
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="admin-boton-secundario"
+                    onClick={() => setDiasSeleccionadosLiberacion([])}
+                    disabled={
+                      diasSeleccionadosLiberacion.length === 0 ||
+                      procesandoLiberacion
+                    }
+                  >
+                    Limpiar selección
+                  </button>
+
+                  <button
+                    type="button"
+                    className="admin-boton-secundario"
+                    onClick={cerrarLiberacionDias}
+                    disabled={procesandoLiberacion}
+                  >
+                    Cerrar
+                  </button>
+
+                  <button
+                    type="button"
+                    className="admin-boton-principal"
+                    onClick={liberarDiasSeleccionados}
+                    disabled={
+                      diasSeleccionadosLiberacion.length === 0 ||
+                      procesandoLiberacion
+                    }
+                  >
+                    {procesandoLiberacion ? (
+                      <>
+                        <RefreshCw size={17} />
+                        Liberando...
+                      </>
+                    ) : (
+                      <>
+                        <Check size={17} />
+                        Liberar noches seleccionadas
+                      </>
+                    )}
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
         </section>
       )}
 

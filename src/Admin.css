@@ -1674,3 +1674,145 @@
     overflow-x: clip;
   }
 }
+
+/* ==========================================
+   LIBERAR DÍAS OCUPADOS
+========================================== */
+
+.admin-liberar-dias {
+  margin-top: 28px;
+  padding: 26px;
+  background: var(--blanco, #FFFEFC);
+  border: 1px solid rgba(102, 123, 85, 0.2);
+  border-radius: 18px;
+}
+
+.admin-liberar-cabecera {
+  margin-bottom: 22px;
+}
+
+.admin-liberar-cabecera h3 {
+  margin: 7px 0;
+  color: var(--azul, #344B5A);
+  font-size: 21px;
+}
+
+.admin-liberar-cabecera p {
+  margin: 0;
+  color: var(--gris, #777);
+  line-height: 1.6;
+}
+
+.admin-liberar-grupos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.admin-liberar-grupo {
+  min-width: 0;
+  padding: 20px;
+  background: #faf8f3;
+  border: 1px solid #e9e4da;
+  border-radius: 14px;
+}
+
+.admin-liberar-grupo-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 17px;
+  color: var(--verde, #667B55);
+}
+
+.admin-liberar-grupo-titulo h4 {
+  margin: 0 0 5px;
+  color: var(--azul, #344B5A);
+  font-size: 16px;
+}
+
+.admin-liberar-grupo-titulo p {
+  margin: 0;
+  color: var(--gris, #777);
+  font-size: 13px;
+}
+
+.admin-liberar-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-liberar-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #eee9df;
+  border-radius: 11px;
+}
+
+.admin-liberar-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.admin-liberar-item-info strong {
+  color: var(--azul, #344B5A);
+  font-size: 14px;
+}
+
+.admin-liberar-item-info span {
+  color: #555;
+  font-size: 13px;
+}
+
+.admin-liberar-item-info small {
+  color: #888;
+  font-size: 12px;
+}
+
+.admin-liberar-item .admin-rechazar {
+  flex-shrink: 0;
+}
+
+.admin-liberar-vacio {
+  padding: 18px;
+  color: #777;
+  background: #fff;
+  border: 1px dashed #ded8cc;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Adaptación a móviles */
+
+@media (max-width: 760px) {
+  .admin-liberar-dias {
+    padding: 18px;
+  }
+
+  .admin-liberar-grupos {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-liberar-grupo {
+    padding: 15px;
+  }
+
+  .admin-liberar-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-liberar-item .admin-rechazar {
+    width: 100%;
+    justify-content: center;
+  }
+}
