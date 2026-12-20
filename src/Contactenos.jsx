@@ -50,6 +50,29 @@ export default function Contactenos() {
         imageAlt: 'Terraza de Casa Mowgly y Aniurka en Viñales',
       }
 
+  // Detectar si la visita se realiza desde un teléfono.
+  const esTelefono = () => {
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+  }
+
+  // Abrir Gmail de la forma adecuada según el dispositivo.
+  const abrirCorreo = (e) => {
+    e.preventDefault()
+
+    const destinatario = CONTACTO.gmail
+
+    if (esTelefono()) {
+      // El teléfono utilizará Gmail como aplicación de correo predeterminada.
+      window.location.href = `mailto:${destinatario}`
+    } else {
+      // En ordenador se abre directamente la redacción de Gmail web.
+      const enlaceGmail =
+        `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(destinatario)}`
+
+      window.open(enlaceGmail, '_blank', 'noopener,noreferrer')
+    }
+  }
+
   const canales = [
     {
       id: 'whatsapp',
@@ -65,7 +88,6 @@ export default function Contactenos() {
       titulo: idioma === 'en' ? 'Email' : 'Correo electrónico',
       descripcion: t.email,
       detalle: CONTACTO.gmail,
-      enlace: `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(CONTACTO.gmail)}`,
       icono: Mail,
       clase: 'contacto-correo'
     },
@@ -128,9 +150,26 @@ export default function Contactenos() {
             return (
               <a
                 key={canal.id}
-                href={canal.enlace}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={
+                  canal.id === 'gmail'
+                    ? `mailto:${CONTACTO.gmail}`
+                    : canal.enlace
+                }
+                onClick={
+                  canal.id === 'gmail'
+                    ? abrirCorreo
+                    : undefined
+                }
+                target={
+                  canal.id === 'gmail'
+                    ? undefined
+                    : '_blank'
+                }
+                rel={
+                  canal.id === 'gmail'
+                    ? undefined
+                    : 'noopener noreferrer'
+                }
                 className={`contacto-tarjeta ${canal.clase}`}
               >
                 <div className="contacto-tarjeta-icono">
