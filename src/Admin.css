@@ -1218,3 +1218,459 @@
     flex-direction: column;
   }
 }
+
+
+/* ==================================================
+   CORRECCIONES RESPONSIVE DEL PANEL ADMINISTRATIVO
+   Añadir al FINAL de Admin.css
+================================================== */
+
+/* Evitar desbordamientos en todos los elementos */
+.admin-panel,
+.admin-panel *,
+.admin-login,
+.admin-login * {
+  box-sizing: border-box;
+}
+
+.admin-panel {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.admin-seccion,
+.admin-titulo-seccion,
+.admin-reserva,
+.admin-calendario-layout,
+.admin-calendario-principal,
+.admin-calendario-panel,
+.admin-bloqueos-lista,
+.admin-subida,
+.admin-foto {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-reserva-datos strong,
+.admin-reserva-cabecera h3,
+.admin-reserva-mensaje p,
+.admin-identidad h1,
+.admin-usuario span {
+  overflow-wrap: anywhere;
+}
+
+/* Navegación de administración */
+.admin-pestanas {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-pestanas button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Acciones y botones */
+.admin-acciones {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.admin-acciones button,
+.admin-boton-principal,
+.admin-boton-secundario {
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* Reservas */
+.admin-reserva-fechas {
+  min-width: 0;
+}
+
+.admin-reserva-fechas > div {
+  min-width: 0;
+}
+
+.admin-reserva-fechas strong {
+  overflow-wrap: anywhere;
+}
+
+.admin-reserva-pie,
+.admin-reserva-pie span {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+/* Formulario de galería */
+.admin-subida input,
+.admin-subida select,
+.admin-galeria-cabecera select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Calendario */
+.admin-calendario-layout {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr);
+}
+
+.admin-calendario-grid {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-calendario-fecha {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+
+/* Bloqueos */
+.admin-bloqueo-item {
+  min-width: 0;
+}
+
+.admin-bloqueo-item > div {
+  min-width: 0;
+}
+
+/* Login */
+.admin-login {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-login-tarjeta {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+
+  .admin-panel {
+    width: calc(100% - 28px);
+    max-width: 600px;
+    padding: 16px 0 35px;
+    margin-inline: auto;
+  }
+
+  /* Cabecera */
+  .admin-cabecera {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .admin-identidad {
+    width: 100%;
+    min-width: 0;
+    gap: 10px;
+  }
+
+  .admin-identidad img {
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+  }
+
+  .admin-identidad h1 {
+    font-size: 21px;
+  }
+
+  .admin-usuario {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .admin-usuario span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Pestañas: desplazamiento horizontal solo en la navegación */
+  .admin-pestanas {
+    display: flex;
+    gap: 3px;
+    margin: 18px 0 24px;
+    padding-bottom: 2px;
+  }
+
+  .admin-pestanas button {
+    padding: 12px 11px;
+    font-size: 12px;
+    gap: 6px;
+  }
+
+  /* Títulos */
+  .admin-titulo-seccion {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .admin-titulo-seccion h2 {
+    font-size: 25px;
+  }
+
+  .admin-titulo-seccion > .admin-acciones {
+    width: 100%;
+  }
+
+  .admin-titulo-seccion > button {
+    align-self: flex-start;
+  }
+
+  /* Contadores */
+  .admin-contadores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .admin-contadores > div {
+    padding: 14px;
+    min-width: 0;
+  }
+
+  .admin-contadores strong {
+    font-size: 24px;
+  }
+
+  .admin-contadores span {
+    font-size: 11px;
+  }
+
+  /* Filtros */
+  .admin-filtros-reservas {
+    gap: 7px;
+  }
+
+  .admin-filtros-reservas button {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+
+  /* Tarjetas de reservas */
+  .admin-reserva {
+    padding: 17px;
+    border-radius: 13px;
+  }
+
+  .admin-reserva-cabecera {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .admin-reserva-cabecera h3 {
+    font-size: 19px;
+  }
+
+  .admin-reserva-datos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px 12px;
+  }
+
+  .admin-reserva-fechas {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 5px;
+    padding: 12px 7px;
+  }
+
+  .admin-reserva-fechas strong {
+    font-size: 11px;
+  }
+
+  .admin-reserva-separador strong {
+    font-size: 10px;
+  }
+
+  .admin-reserva-huespedes {
+    gap: 9px;
+  }
+
+  .admin-reserva-pie {
+    line-height: 1.5;
+  }
+
+  .admin-acciones {
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .admin-acciones button {
+    width: 100%;
+    flex: none;
+  }
+
+  /* Galería */
+  .admin-subida {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 17px;
+    gap: 14px;
+  }
+
+  .admin-subida > * {
+    grid-column: 1 !important;
+    min-width: 0;
+  }
+
+  .admin-subida-titulo {
+    align-items: flex-start;
+  }
+
+  .admin-fotos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .admin-foto-info {
+    padding: 10px;
+  }
+
+  .admin-eliminar {
+    justify-self: stretch;
+    width: 100%;
+    font-size: 10px;
+  }
+
+  .admin-galeria-cabecera {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .admin-galeria-cabecera select {
+    width: 100%;
+  }
+
+  /* Calendario */
+  .admin-calendario-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+
+  .admin-calendario-principal,
+  .admin-calendario-panel,
+  .admin-bloqueos-lista {
+    width: 100%;
+    min-width: 0;
+    padding: 13px;
+    border-radius: 13px;
+  }
+
+  .admin-calendario-grid {
+    gap: 3px;
+  }
+
+  .admin-calendario-fecha,
+  .admin-calendario-vacio {
+    min-height: 39px;
+  }
+
+  .admin-calendario-dia-semana {
+    padding: 7px 0;
+    font-size: 10px;
+  }
+
+  .admin-calendario-leyenda {
+    gap: 9px;
+  }
+
+  .admin-calendario-leyenda span {
+    font-size: 10px;
+  }
+
+  .admin-bloqueo-item {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .admin-bloqueo-item button {
+    width: 100%;
+  }
+
+  /* Mensajes */
+  .admin-mensaje {
+    align-items: flex-start;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Pie */
+  .admin-pie {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+
+  .admin-panel {
+    width: calc(100% - 20px);
+  }
+
+  .admin-identidad h1 {
+    font-size: 18px;
+  }
+
+  .admin-identidad span {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+
+  .admin-reserva-datos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-reserva-fechas {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    padding: 10px 5px;
+  }
+
+  .admin-reserva-fechas strong {
+    font-size: 10px;
+  }
+
+  .admin-contadores > div {
+    padding: 11px;
+  }
+
+  .admin-fotos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-calendario-principal,
+  .admin-calendario-panel,
+  .admin-bloqueos-lista {
+    padding: 10px;
+  }
+
+  .admin-calendario-grid {
+    gap: 2px;
+  }
+
+  .admin-calendario-fecha,
+  .admin-calendario-vacio {
+    min-height: 34px;
+  }
+
+  .admin-calendario-dia-semana {
+    font-size: 9px;
+  }
+}
+
+/* Evitar que elementos internos provoquen scroll horizontal */
+@media (max-width: 760px) {
+  .admin-panel {
+    overflow-x: clip;
+  }
+}

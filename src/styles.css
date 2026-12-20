@@ -2985,3 +2985,125 @@ main.vista-calendario {
   display: flex;
   align-items: center;
 }
+
+
+
+/* =========================================
+   NAVEGACIÓN MÓVIL - DISEÑO MINIMALISTA
+========================================= */
+
+@media (max-width: 760px) {
+
+  /* Encabezado */
+  .app > nav.encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 72px;
+    padding: 8px 18px;
+  }
+
+  /* Marca */
+  .app > nav .marca {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .app > nav .marca img {
+    flex-shrink: 0;
+  }
+
+  /* Grupo de acciones a la derecha */
+  .app > nav .encabezado-acciones {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  /* Selector de idioma */
+  .app > nav .encabezado-acciones .selector-idioma {
+    margin-right: 9px !important;
+    flex-shrink: 0;
+  }
+
+  .app > nav .selector-idioma-actual {
+    min-width: 72px;
+    height: 38px;
+    padding: 0 9px;
+  }
+
+  /* Ocultar reservar en la cabecera móvil */
+  .app > nav .boton-reservar {
+    display: none !important;
+  }
+
+  /* Botón hamburguesa sin recuadro */
+  .app > nav .menu-toggle {
+    display: grid;
+    place-items: center;
+
+    width: 38px;
+    height: 42px;
+    padding: 0;
+    margin: 0;
+
+    flex-shrink: 0;
+
+    border: none !important;
+    border-radius: 0 !important;
+    outline: none;
+
+    background: transparent !important;
+    color: #667B55;
+
+    box-shadow: none !important;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app > nav .menu-toggle svg {
+    width: 27px;
+    height: 27px;
+    stroke-width: 1.45;
+  }
+
+  .app > nav .menu-toggle:hover,
+  .app > nav .menu-toggle:focus {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .app > nav .menu-toggle:focus-visible {
+    outline: 2px solid rgba(102, 123, 85, .35);
+    outline-offset: 2px;
+    border-radius: 5px !important;
+  }
+}
+
+/* Móviles pequeños */
+@media (max-width: 380px) {
+  .app > nav.encabezado {
+    padding-inline: 12px;
+    gap: 5px;
+  }
+
+  .app > nav .marca-texto strong {
+    font-size: 12px;
+  }
+
+  .app > nav .encabezado-acciones .selector-idioma {
+    margin-right: 6px !important;
+  }
+
+  .app > nav .selector-idioma-actual {
+    min-width: 67px;
+  }
+
+  .app > nav .menu-toggle {
+    width: 34px;
+  }
+}
