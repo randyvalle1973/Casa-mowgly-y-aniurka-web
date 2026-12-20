@@ -698,3 +698,309 @@ main {
   }
 }
 
+
+/* =========================================
+   RESEÑAS DE HUÉSPEDES
+========================================= */
+
+.resenas-seccion {
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto;
+}
+
+.resenas-resumen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 55px;
+  margin: 35px auto;
+  padding: 25px;
+  background: #fffefc;
+  border: 1px solid rgba(102, 123, 85, 0.15);
+  border-radius: 18px;
+  max-width: 520px;
+}
+
+.resenas-promedio,
+.resenas-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.resenas-promedio strong {
+  font-size: 42px;
+  line-height: 1;
+  color: #344b5a;
+}
+
+.resenas-total strong {
+  font-size: 32px;
+  line-height: 1;
+  color: #344b5a;
+}
+
+.resenas-promedio > span:last-child,
+.resenas-total span {
+  color: #77766f;
+  font-size: 13px;
+}
+
+.resena-estrellas {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #c69b42;
+  flex-shrink: 0;
+}
+
+.resenas-lista {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 30px 0 45px;
+}
+
+.resena-tarjeta {
+  padding: 23px;
+  background: #fffefc;
+  border: 1px solid rgba(102, 123, 85, 0.14);
+  border-radius: 16px;
+  box-shadow: 0 5px 20px rgba(52, 75, 90, 0.035);
+}
+
+.resena-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.resena-avatar {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #e9eee4;
+  color: #667b55;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.resena-identidad {
+  display: flex;
+  flex: 1;
+  min-width: 90px;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resena-identidad strong {
+  color: #344b5a;
+  font-size: 14px;
+}
+
+.resena-identidad span {
+  color: #88877f;
+  font-size: 12px;
+}
+
+.resena-comentario {
+  margin: 18px 0 0;
+  color: #55564f;
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.resenas-vacias,
+.resenas-cargando {
+  margin: 30px auto;
+  padding: 25px;
+  max-width: 650px;
+  text-align: center;
+  color: #77766f;
+  background: #fffefc;
+  border-radius: 14px;
+}
+
+.resena-formulario-contenedor {
+  max-width: 650px;
+  margin: 45px auto 0;
+  padding: 32px;
+  background: #fffefc;
+  border: 1px solid rgba(102, 123, 85, 0.17);
+  border-radius: 20px;
+  box-shadow: 0 8px 30px rgba(52, 75, 90, 0.045);
+}
+
+.resena-formulario-encabezado {
+  margin-bottom: 25px;
+}
+
+.resena-formulario-encabezado h3 {
+  margin: 8px 0 0;
+  color: #344b5a;
+  font-size: 24px;
+}
+
+.resena-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.resena-formulario label {
+  margin-top: 9px;
+  color: #344b5a;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.resena-formulario input,
+.resena-formulario textarea {
+  width: 100%;
+  padding: 13px 15px;
+  color: #344b5a;
+  background: #fff;
+  border: 1px solid #e5e2d9;
+  border-radius: 10px;
+  outline: none;
+  font: inherit;
+  font-size: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.resena-formulario input:focus,
+.resena-formulario textarea:focus {
+  border-color: #667b55;
+  box-shadow: 0 0 0 3px rgba(102, 123, 85, 0.11);
+}
+
+.resena-formulario textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.resena-selector-estrellas {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 0 8px;
+}
+
+.resena-selector-estrellas button {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  color: #d6d1c5;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.18s, transform 0.18s;
+}
+
+.resena-selector-estrellas button:hover {
+  transform: scale(1.12);
+  color: #c69b42;
+}
+
+.resena-selector-estrellas button.seleccionada {
+  color: #c69b42;
+}
+
+.resena-formulario-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 8px;
+}
+
+.resena-formulario-pie > span {
+  color: #89877e;
+  font-size: 12px;
+}
+
+.resena-enviar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 20px;
+  color: #fffefc;
+  background: #667b55;
+  border: 0;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.resena-enviar:hover {
+  background: #526643;
+  transform: translateY(-1px);
+}
+
+.resena-enviar:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none;
+}
+
+.resena-mensaje {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.resena-mensaje.exito {
+  color: #42613b;
+  background: #edf3e9;
+}
+
+.resena-mensaje.error {
+  color: #963d35;
+  background: #f8ece9;
+}
+
+@media (max-width: 650px) {
+  .resenas-lista {
+    grid-template-columns: 1fr;
+  }
+
+  .resenas-resumen {
+    gap: 30px;
+    padding: 20px 12px;
+  }
+
+  .resena-formulario-contenedor {
+    padding: 22px 17px;
+  }
+
+  .resena-cabecera {
+    gap: 9px;
+  }
+
+  .resena-cabecera > .resena-estrellas {
+    width: 100%;
+    margin-left: 51px;
+  }
+
+  .resena-formulario-pie {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .resena-enviar {
+    width: 100%;
+  }
+}

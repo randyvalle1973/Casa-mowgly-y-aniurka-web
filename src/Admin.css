@@ -980,3 +980,241 @@
     font-size: 12px;
   }
 }
+
+
+/* ==================================================
+   CALENDARIO ADMINISTRATIVO
+================================================== */
+
+.admin-calendario-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.8fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 24px;
+}
+
+.admin-calendario-principal,
+.admin-calendario-panel,
+.admin-bloqueos-lista {
+  background: #fffefc;
+  border: 1px solid #e8e2d8;
+  border-radius: 18px;
+  padding: 22px;
+}
+
+.admin-calendario-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.admin-calendario-cabecera h3 {
+  margin: 0;
+  text-transform: capitalize;
+  text-align: center;
+}
+
+.admin-calendario-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.admin-calendario-dia-semana {
+  text-align: center;
+  padding: 9px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #667b55;
+}
+
+.admin-calendario-vacio {
+  min-height: 48px;
+}
+
+.admin-calendario-fecha {
+  min-width: 0;
+  min-height: 48px;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-calendario-fecha:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.10);
+}
+
+.admin-calendario-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #eee8df;
+}
+
+.admin-calendario-leyenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #5f625a;
+}
+
+.admin-calendario-leyenda i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.10);
+  border-radius: 4px;
+}
+
+.admin-calendario-ayuda {
+  margin-top: 22px;
+  padding: 16px;
+  background: #f4efe5;
+  border-radius: 12px;
+  color: #59604f;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.admin-calendario-ayuda p {
+  margin: 8px 0 0;
+}
+
+.admin-calendario-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.admin-calendario-panel h3 {
+  margin: 7px 0;
+  color: #344b5a;
+}
+
+.admin-calendario-panel p {
+  color: #74766e;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.admin-calendario-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4f5948;
+}
+
+.admin-calendario-panel input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #dedbd2;
+  border-radius: 9px;
+  background: #fff;
+  color: #344b5a;
+  font: inherit;
+}
+
+.admin-calendario-nota {
+  margin: -5px 0 0;
+  font-size: 12px !important;
+}
+
+.admin-calendario-panel button {
+  justify-content: center;
+}
+
+.admin-bloqueos-lista {
+  margin-top: 24px;
+}
+
+.admin-bloqueos-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.admin-bloqueo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px;
+  border: 1px solid #eee0dd;
+  border-radius: 12px;
+  background: #fffaf9;
+}
+
+.admin-bloqueo-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.admin-bloqueo-item strong {
+  color: #344b5a;
+  font-size: 14px;
+}
+
+.admin-bloqueo-etiqueta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #9a3029;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 760px) {
+  .admin-calendario-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-calendario-principal,
+  .admin-calendario-panel,
+  .admin-bloqueos-lista {
+    padding: 15px;
+  }
+
+  .admin-calendario-grid {
+    gap: 4px;
+  }
+
+  .admin-calendario-fecha {
+    min-height: 40px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  .admin-calendario-vacio {
+    min-height: 40px;
+  }
+
+  .admin-calendario-dia-semana {
+    font-size: 10px;
+    padding: 7px 0;
+  }
+
+  .admin-calendario-leyenda {
+    gap: 10px;
+  }
+
+  .admin-bloqueo-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

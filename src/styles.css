@@ -2790,3 +2790,198 @@ main.vista-calendario {
   color: var(--gris);
   font-size: 0.9rem;
 }
+
+
+
+
+/* =========================================
+   SELECTOR DESPLEGABLE DE IDIOMA
+========================================= */
+
+.selector-idioma {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  z-index: 100;
+}
+
+.selector-idioma-actual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 83px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid rgba(102, 123, 85, 0.22);
+  border-radius: 30px;
+  background: #FFFEFC;
+  color: #344B3A;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 200ms ease;
+  box-shadow: 0 3px 12px rgba(52, 75, 58, 0.06);
+}
+
+.selector-idioma-actual:hover,
+.selector-idioma-actual.abierto {
+  border-color: #667B55;
+  box-shadow: 0 4px 14px rgba(52, 75, 58, 0.12);
+}
+
+.selector-bandera {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.selector-codigo {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+.selector-flecha {
+  color: #667B55;
+  transition: transform 200ms ease;
+}
+
+.selector-idioma-actual.abierto .selector-flecha {
+  transform: rotate(180deg);
+}
+
+/* Menú desplegable */
+
+.selector-idioma-menu {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  width: 158px;
+  padding: 6px;
+  background: #FFFEFC;
+  border: 1px solid rgba(102, 123, 85, 0.16);
+  border-radius: 15px;
+  box-shadow: 0 10px 30px rgba(38, 48, 35, 0.14);
+  animation: idiomaAparecer 160ms ease-out;
+  z-index: 9999;
+}
+
+.selector-idioma-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 11px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #344B3A;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.selector-idioma-menu button > span:first-child {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.selector-idioma-menu button:hover {
+  background: #F4EFE5;
+}
+
+.selector-idioma-menu button.seleccionado {
+  background: rgba(102, 123, 85, 0.11);
+  color: #586D48;
+  font-weight: 700;
+}
+
+.selector-check {
+  margin-left: auto;
+  color: #667B55;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@keyframes idiomaAparecer {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.selector-idioma-actual:focus-visible,
+.selector-idioma-menu button:focus-visible {
+  outline: 2px solid #C69B42;
+  outline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+  .selector-idioma-actual {
+    height: 39px;
+    min-width: 76px;
+    padding: 0 10px;
+    gap: 7px;
+  }
+
+  .selector-idioma-menu {
+    width: 150px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selector-idioma-actual,
+  .selector-flecha,
+  .selector-idioma-menu button {
+    transition: none;
+  }
+
+  .selector-idioma-menu {
+    animation: none;
+  }
+}
+
+/* Separación entre selector de idioma y reservar */
+.encabezado-acciones {
+  gap: 18px;
+}
+
+/* Banderas SVG/PNG reales */
+.selector-bandera-img {
+  display: block;
+  width: 21px;
+  height: 15px;
+  object-fit: cover;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.selector-idioma-menu button .selector-bandera-img {
+  width: 22px;
+  height: 16px;
+}
+
+
+/* Separación forzada entre idioma y botón Reservar */
+.encabezado-acciones .selector-idioma {
+  margin-right: 22px !important;
+  flex-shrink: 0;
+}
+
+.encabezado-acciones .boton-reservar {
+  margin-left: 0 !important;
+  flex-shrink: 0;
+}
+
+/* Mantener ambos elementos alineados */
+.encabezado-acciones {
+  display: flex;
+  align-items: center;
+}

@@ -6,6 +6,7 @@ import {
 } from 'libphonenumber-js'
 import { supabase } from './supabase'
 import { CONTACTO, MAX_HUESPEDES } from './contenido'
+import { useIdioma } from './i18n'
 
 // Límites de las reservas.
 const MAX_BEBES = 2
@@ -24,12 +25,6 @@ const sumar = (fecha, cantidad) => {
   return iso(a, m - 1, d + cantidad)
 }
 
-const FORMATO_MES = new Intl.DateTimeFormat('es-ES', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-
 const VACIO = {
   check_in: '',
   check_out: '',
@@ -44,27 +39,149 @@ const VACIO = {
   message: '',
 }
 
-const nombresRegion = new Intl.DisplayNames(['es'], {
-  type: 'region',
-})
-
-const PAISES = getCountries()
-  .map((codigo) => ({
-    codigo,
-    nombre: nombresRegion.of(codigo),
-    prefijo: `+${getCountryCallingCode(codigo)}`,
-  }))
-  .filter((pais) => pais.nombre && pais.nombre !== pais.codigo)
-  .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-
 const normalizar = (texto) =>
-  texto
+  String(texto || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es')
+    .toLocaleLowerCase()
     .trim()
 
+const TEXTOS = {
+  es: {
+    titulo: 'Consulta nuestra disponibilidad',
+    intro: 'Selecciona tus fechas y descubre cuándo puedes disfrutar de Viñales con nosotros.',
+    mesAnterior: 'Mes anterior',
+    mesSiguiente: 'Mes siguiente',
+    dias: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
+    pasado: 'Fecha pasada',
+    ocupado: 'Fecha ocupada',
+    pendiente: 'Solicitud pendiente',
+    libre: 'Disponible',
+    cargando: 'Cargando disponibilidad…',
+    disponible: 'Disponible',
+    ocupadoLeyenda: 'Ocupado',
+    reservar: 'Reservar',
+    solicitudRegistrada: 'Solicitud registrada',
+    solicitarReserva: 'Solicitar una reserva',
+    completarDatos: 'Completa los datos para consultar tu estancia.',
+    cerrar: 'Cerrar formulario',
+    confirmacion: 'Tu solicitud se ha enviado correctamente. El anfitrión revisará los datos y se pondrá en contacto contigo para confirmar la disponibilidad.',
+    noConfirmada: 'Las fechas todavía no están confirmadas hasta que el anfitrión acepte la solicitud.',
+    whatsapp: 'Escribir al anfitrión por WhatsApp',
+    fechasHuespedes: 'Fechas y huéspedes',
+    entrada: 'Entrada *',
+    salida: 'Salida *',
+    adultos: 'Adultos *',
+    ninos: 'Niños',
+    bebes: `Bebés (máximo ${MAX_BEBES})`,
+    estanciaMaxima: `La estancia máxima permitida es de ${MAX_NOCHES} noches.`,
+    datosSolicitante: 'Datos del solicitante',
+    nombre: 'Nombre completo *',
+    nombrePlaceholder: 'Tu nombre y apellidos',
+    pais: 'País de residencia *',
+    buscarPais: 'Busca tu país...',
+    prefijo: 'Prefijo internacional *',
+    seleccionarPrefijo: 'Selecciona un país o prefijo...',
+    telefono: 'Teléfono o WhatsApp *',
+    telefonoPlaceholder: 'Número de teléfono',
+    correo: 'Correo electrónico (opcional)',
+    comentarios: 'Comentarios (opcional)',
+    comentariosPlaceholder: '¿Hay algo que debamos saber sobre tu estancia?',
+    enviando: 'Enviando solicitud…',
+    enviar: 'Enviar solicitud de reserva',
+    nota: 'Tu solicitud será revisada y nos pondremos en contacto contigo para confirmar la disponibilidad.',
+    privacidad: 'Tus datos se utilizarán únicamente para gestionar tu solicitud de alojamiento y contactar contigo.',
+    errorCarga: 'No se pudo cargar la disponibilidad. Recargue la página.',
+    noCargada: 'La disponibilidad todavía no está cargada.',
+    nochesOcupadas: 'Algunas de esas noches ya están ocupadas.',
+    errorReserva: 'No se pudo registrar la solicitud. Inténtelo de nuevo o escríbanos por WhatsApp.',
+    paisLista: 'Selecciona un país de la lista.',
+    entradaObligatoria: 'Selecciona la fecha de entrada.',
+    entradaPasada: 'La entrada no puede ser una fecha pasada.',
+    salidaObligatoria: 'Selecciona la fecha de salida.',
+    salidaPosterior: 'La salida debe ser posterior a la entrada.',
+    nombreObligatorio: 'Escribe tu nombre completo.',
+    telefonoObligatorio: 'Escribe tu número de teléfono.',
+    telefonoInvalido: 'Comprueba el número de teléfono.',
+    paisObligatorio: 'Selecciona tu país de residencia.',
+    adultoObligatorio: 'Debe haber al menos un adulto.',
+    cantidadInvalida: 'Introduce una cantidad válida.',
+    bebeMaximo: `Se permite un máximo de ${MAX_BEBES} bebés.`,
+    huespedesMaximo: `Máximo ${MAX_HUESPEDES} personas (los bebés no cuentan).`,
+    correoInvalido: 'Introduce un correo válido.',
+    paisesNoEncontrados: 'No se encontraron países.',
+  },
+  en: {
+    titulo: 'Check our availability',
+    intro: 'Choose your dates and discover when you can enjoy Viñales with us.',
+    mesAnterior: 'Previous month',
+    mesSiguiente: 'Next month',
+    dias: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    pasado: 'Past date',
+    ocupado: 'Booked',
+    pendiente: 'Pending request',
+    libre: 'Available',
+    cargando: 'Loading availability…',
+    disponible: 'Available',
+    ocupadoLeyenda: 'Booked',
+    reservar: 'Book now',
+    solicitudRegistrada: 'Request submitted',
+    solicitarReserva: 'Request a booking',
+    completarDatos: 'Fill in your details to enquire about your stay.',
+    cerrar: 'Close form',
+    confirmacion: 'Your request has been submitted successfully. The host will review your details and contact you to confirm availability.',
+    noConfirmada: 'Your dates are not confirmed until the host accepts your request.',
+    whatsapp: 'Contact the host on WhatsApp',
+    fechasHuespedes: 'Dates and guests',
+    entrada: 'Check-in *',
+    salida: 'Check-out *',
+    adultos: 'Adults *',
+    ninos: 'Children',
+    bebes: `Infants (maximum ${MAX_BEBES})`,
+    estanciaMaxima: `The maximum stay is ${MAX_NOCHES} nights.`,
+    datosSolicitante: 'Your details',
+    nombre: 'Full name *',
+    nombrePlaceholder: 'Your first and last name',
+    pais: 'Country of residence *',
+    buscarPais: 'Search for your country...',
+    prefijo: 'International dialing code *',
+    seleccionarPrefijo: 'Select a country or dialing code...',
+    telefono: 'Phone or WhatsApp *',
+    telefonoPlaceholder: 'Phone number',
+    correo: 'Email address (optional)',
+    comentarios: 'Comments (optional)',
+    comentariosPlaceholder: 'Is there anything we should know about your stay?',
+    enviando: 'Sending request…',
+    enviar: 'Submit booking request',
+    nota: 'Your request will be reviewed and we will contact you to confirm availability.',
+    privacidad: 'Your information will only be used to manage your accommodation request and contact you.',
+    errorCarga: 'Could not load availability. Please refresh the page.',
+    noCargada: 'Availability has not loaded yet.',
+    nochesOcupadas: 'Some of those nights are already booked.',
+    errorReserva: 'Your request could not be submitted. Please try again or contact us on WhatsApp.',
+    paisLista: 'Select a country from the list.',
+    entradaObligatoria: 'Please select a check-in date.',
+    entradaPasada: 'Check-in cannot be in the past.',
+    salidaObligatoria: 'Please select a check-out date.',
+    salidaPosterior: 'Check-out must be after check-in.',
+    nombreObligatorio: 'Please enter your full name.',
+    telefonoObligatorio: 'Please enter your phone number.',
+    telefonoInvalido: 'Please check your phone number.',
+    paisObligatorio: 'Please select your country of residence.',
+    adultoObligatorio: 'There must be at least one adult.',
+    cantidadInvalida: 'Please enter a valid amount.',
+    bebeMaximo: `A maximum of ${MAX_BEBES} infants is allowed.`,
+    huespedesMaximo: `Maximum ${MAX_HUESPEDES} guests (infants are not included).`,
+    correoInvalido: 'Please enter a valid email address.',
+    paisesNoEncontrados: 'No countries found.',
+  },
+}
+
 export default function Calendario() {
+  const { idioma } = useIdioma()
+  const t = TEXTOS[idioma] || TEXTOS.es
+  const locale = idioma === 'en' ? 'en-US' : 'es-ES'
+
   const [mes, setMes] = useState(() => ({
     a: Number(HOY.slice(0, 4)),
     m: Number(HOY.slice(5, 7)) - 1,
@@ -83,30 +200,52 @@ export default function Calendario() {
   const [errores, setErrores] = useState({})
   const [enviado, setEnviado] = useState(false)
 
+  const paises = useMemo(() => {
+    const nombresRegion = new Intl.DisplayNames([locale], {
+      type: 'region',
+    })
+
+    return getCountries()
+      .map((codigo) => ({
+        codigo,
+        nombre: nombresRegion.of(codigo),
+        prefijo: `+${getCountryCallingCode(codigo)}`,
+      }))
+      .filter((pais) => pais.nombre && pais.nombre !== pais.codigo)
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, locale))
+  }, [locale])
+
+  const formatoMes = useMemo(
+    () => new Intl.DateTimeFormat(locale, {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }),
+    [locale]
+  )
+
   const paisesFiltrados = useMemo(() => {
     const busqueda = normalizar(busquedaPais)
+    if (!busqueda) return paises
 
-    if (!busqueda) return PAISES
-
-    return PAISES.filter((pais) =>
+    return paises.filter((pais) =>
       normalizar(pais.nombre).includes(busqueda)
     )
-  }, [busquedaPais])
+  }, [busquedaPais, paises])
 
   const paisesPrefijoFiltrados = useMemo(() => {
     const busqueda = normalizar(busquedaPrefijo)
+    if (!busqueda) return paises
 
-    if (!busqueda) return PAISES
-
-    return PAISES.filter((pais) =>
+    return paises.filter((pais) =>
       normalizar(pais.nombre).includes(busqueda) ||
       pais.prefijo.includes(busquedaPrefijo.trim())
     )
-  }, [busquedaPrefijo])
+  }, [busquedaPrefijo, paises])
 
-  const paisTelefono = PAISES.find(
+  const paisTelefono = paises.find(
     (pais) => pais.codigo === datos.phone_country
-  ) || PAISES.find((pais) => pais.codigo === 'CU')
+  ) || paises.find((pais) => pais.codigo === 'CU')
 
   const cargar = async () => {
     const { data, error: errorCarga } = await supabase.rpc(
@@ -114,7 +253,7 @@ export default function Calendario() {
     )
 
     if (errorCarga) {
-      setError('No se pudo cargar la disponibilidad. Recargue la página.')
+      setError(t.errorCarga)
       return
     }
 
@@ -136,7 +275,7 @@ export default function Calendario() {
 
   useEffect(() => {
     cargar()
-  }, [])
+  }, [idioma])
 
   useLayoutEffect(() => {
     const reducido = window.matchMedia(
@@ -210,7 +349,7 @@ export default function Calendario() {
     const nombre = e.target.value
     setBusquedaPais(nombre)
 
-    const coincidencia = PAISES.find(
+    const coincidencia = paises.find(
       (pais) => normalizar(pais.nombre) === normalizar(nombre)
     )
 
@@ -231,9 +370,7 @@ export default function Calendario() {
 
     setErrores((actuales) => ({
       ...actuales,
-      residence_country: coincidencia
-        ? ''
-        : 'Selecciona un país de la lista.',
+      residence_country: coincidencia ? '' : t.paisLista,
     }))
   }
 
@@ -284,48 +421,47 @@ export default function Calendario() {
     const nuevosErrores = {}
 
     if (!datos.check_in) {
-      nuevosErrores.check_in = 'Selecciona la fecha de entrada.'
+      nuevosErrores.check_in = t.entradaObligatoria
     } else if (datos.check_in < HOY) {
-      nuevosErrores.check_in = 'La entrada no puede ser una fecha pasada.'
+      nuevosErrores.check_in = t.entradaPasada
     }
 
     if (!datos.check_out) {
-      nuevosErrores.check_out = 'Selecciona la fecha de salida.'
+      nuevosErrores.check_out = t.salidaObligatoria
     } else if (
       datos.check_in &&
       datos.check_out <= datos.check_in
     ) {
-      nuevosErrores.check_out = 'La salida debe ser posterior a la entrada.'
+      nuevosErrores.check_out = t.salidaPosterior
     } else if (
       datos.check_in &&
       datos.check_out > sumar(datos.check_in, MAX_NOCHES)
     ) {
-      nuevosErrores.check_out =
-        `La estancia máxima permitida es de ${MAX_NOCHES} noches.`
+      nuevosErrores.check_out = t.estanciaMaxima
     }
 
     if (!datos.guest_name.trim()) {
-      nuevosErrores.guest_name = 'Escribe tu nombre completo.'
+      nuevosErrores.guest_name = t.nombreObligatorio
     }
 
     const telefono = datos.guest_phone.replace(/[\s\-().]/g, '')
 
     if (!telefono) {
-      nuevosErrores.guest_phone = 'Escribe tu número de teléfono.'
+      nuevosErrores.guest_phone = t.telefonoObligatorio
     } else if (!/^\d{5,15}$/.test(telefono)) {
-      nuevosErrores.guest_phone = 'Comprueba el número de teléfono.'
+      nuevosErrores.guest_phone = t.telefonoInvalido
     }
 
     if (!datos.residence_country) {
-      nuevosErrores.residence_country = 'Selecciona tu país de residencia.'
+      nuevosErrores.residence_country = t.paisObligatorio
     }
 
     if (+datos.adults < 1 || !Number.isInteger(+datos.adults)) {
-      nuevosErrores.adults = 'Debe haber al menos un adulto.'
+      nuevosErrores.adults = t.adultoObligatorio
     }
 
     if (+datos.children < 0 || !Number.isInteger(+datos.children)) {
-      nuevosErrores.children = 'Introduce una cantidad válida.'
+      nuevosErrores.children = t.cantidadInvalida
     }
 
     if (
@@ -333,20 +469,18 @@ export default function Calendario() {
       !Number.isInteger(+datos.babies) ||
       +datos.babies > MAX_BEBES
     ) {
-      nuevosErrores.babies =
-        `Se permite un máximo de ${MAX_BEBES} bebés.`
+      nuevosErrores.babies = t.bebeMaximo
     }
 
     if (+datos.adults + +datos.children > MAX_HUESPEDES) {
-      nuevosErrores.children =
-        `Máximo ${MAX_HUESPEDES} personas (los bebés no cuentan).`
+      nuevosErrores.children = t.huespedesMaximo
     }
 
     if (
       datos.guest_email &&
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.guest_email)
     ) {
-      nuevosErrores.guest_email = 'Introduce un correo válido.'
+      nuevosErrores.guest_email = t.correoInvalido
     }
 
     setErrores(nuevosErrores)
@@ -359,7 +493,7 @@ export default function Calendario() {
     setError('')
 
     if (!periodos) {
-      setError('La disponibilidad todavía no está cargada.')
+      setError(t.noCargada)
       return
     }
 
@@ -371,7 +505,7 @@ export default function Calendario() {
       dia = sumar(dia, 1)
     ) {
       if (estadoDe(dia) === 'ocupado') {
-        setError('Algunas de esas noches ya están ocupadas.')
+        setError(t.nochesOcupadas)
         return
       }
     }
@@ -401,9 +535,7 @@ export default function Calendario() {
 
     if (errorReserva) {
       console.error('Error al registrar la reserva:', errorReserva)
-      setError(
-        'No se pudo registrar la solicitud. Inténtelo de nuevo o escríbanos por WhatsApp.'
-      )
+      setError(t.errorReserva)
       return
     }
 
@@ -432,14 +564,16 @@ export default function Calendario() {
     Date.UTC(mes.a, mes.m + 1, 0)
   ).getUTCDate()
 
-  const titulo = FORMATO_MES.format(
+  const titulo = formatoMes.format(
     new Date(Date.UTC(mes.a, mes.m, 1))
   )
 
   const dias = Array.from({ length: cantidadDias }, (_, i) => i + 1)
 
   const mensajeWa = encodeURIComponent(
-    `Hola, soy ${datos.guest_name}. He solicitado una reserva del ${datos.check_in} al ${datos.check_out}. Mi teléfono es ${paisTelefono.prefijo} ${datos.guest_phone}.`
+    idioma === 'en'
+      ? `Hello, my name is ${datos.guest_name}. I have submitted a booking request from ${datos.check_in} to ${datos.check_out}. My phone number is ${paisTelefono.prefijo} ${datos.guest_phone}.`
+      : `Hola, soy ${datos.guest_name}. He solicitado una reserva del ${datos.check_in} al ${datos.check_out}. Mi teléfono es ${paisTelefono.prefijo} ${datos.guest_phone}.`
   )
 
   const campo = (etiqueta, name, type = 'text', extra = {}) => (
@@ -461,6 +595,14 @@ export default function Calendario() {
     </label>
   )
 
+  const textoEstado = (estado) => {
+    if (estado === 'ocupado') return t.ocupado
+    if (estado === 'pendiente') return t.pendiente
+    if (estado === 'pasado') return t.pasado
+    if (estado === 'cargando') return t.cargando
+    return t.libre
+  }
+
   return (
     <section className="pagina-calendario">
       <header className="calendario-intro">
@@ -468,12 +610,9 @@ export default function Calendario() {
           CASA MOWGLY Y ANIURKA
         </span>
 
-        <h1 data-anim>Consulta nuestra disponibilidad</h1>
+        <h1 data-anim>{t.titulo}</h1>
 
-        <p data-anim>
-          Selecciona tus fechas y descubre cuándo puedes disfrutar de
-          Viñales con nosotros.
-        </p>
+        <p data-anim>{t.intro}</p>
       </header>
 
       <div className="calendario-contenedor" data-anim>
@@ -481,7 +620,7 @@ export default function Calendario() {
           <button
             className="calendario-flecha"
             onClick={() => mover(-1)}
-            aria-label="Mes anterior"
+            aria-label={t.mesAnterior}
             type="button"
           >
             ‹
@@ -492,7 +631,7 @@ export default function Calendario() {
           <button
             className="calendario-flecha"
             onClick={() => mover(1)}
-            aria-label="Mes siguiente"
+            aria-label={t.mesSiguiente}
             type="button"
           >
             ›
@@ -504,7 +643,7 @@ export default function Calendario() {
           role="grid"
           aria-label={titulo}
         >
-          {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((dia) => (
+          {t.dias.map((dia) => (
             <div className="dia-semana" key={dia} role="columnheader">
               {dia}
             </div>
@@ -527,16 +666,8 @@ export default function Calendario() {
                 className={`dia-calendario ${estado}`}
                 key={fecha}
                 role="gridcell"
-                aria-label={`${numero} de ${titulo}: ${estado}`}
-                title={
-                  estado === 'ocupado'
-                    ? 'Fecha ocupada'
-                    : estado === 'pendiente'
-                      ? 'Solicitud pendiente'
-                      : estado === 'pasado'
-                        ? 'Fecha pasada'
-                        : 'Disponible'
-                }
+                aria-label={`${numero} ${titulo}: ${textoEstado(estado)}`}
+                title={textoEstado(estado)}
               >
                 <span>{numero}</span>
               </div>
@@ -545,20 +676,18 @@ export default function Calendario() {
         </div>
 
         {!periodos && !error && (
-          <p className="calendario-cargando">
-            Cargando disponibilidad…
-          </p>
+          <p className="calendario-cargando">{t.cargando}</p>
         )}
 
         <div className="calendario-pie">
           <div className="calendario-leyenda">
             <span>
               <i className="leyenda-disponible" />
-              Disponible
+              {t.disponible}
             </span>
             <span>
               <i className="leyenda-ocupado" />
-              Ocupado
+              {t.ocupadoLeyenda}
             </span>
           </div>
 
@@ -572,7 +701,7 @@ export default function Calendario() {
             disabled={!periodos}
             type="button"
           >
-            Reservar
+            {t.reservar}
           </button>
         </div>
       </div>
@@ -593,20 +722,16 @@ export default function Calendario() {
             <div className="reserva-modal-cabecera">
               <div>
                 <h2 id="titulo-reserva">
-                  {enviado
-                    ? 'Solicitud registrada'
-                    : 'Solicitar una reserva'}
+                  {enviado ? t.solicitudRegistrada : t.solicitarReserva}
                 </h2>
-                {!enviado && (
-                  <p>Completa los datos para consultar tu estancia.</p>
-                )}
+                {!enviado && <p>{t.completarDatos}</p>}
               </div>
 
               <button
                 className="chip reserva-cerrar"
                 onClick={cerrar}
                 type="button"
-                aria-label="Cerrar formulario"
+                aria-label={t.cerrar}
               >
                 ✕
               </button>
@@ -614,16 +739,8 @@ export default function Calendario() {
 
             {enviado ? (
               <div className="reserva-confirmacion">
-                <p>
-                  Tu solicitud se ha enviado correctamente. El anfitrión
-                  revisará los datos y se pondrá en contacto contigo para
-                  confirmar la disponibilidad.
-                </p>
-
-                <p>
-                  Las fechas todavía no están confirmadas hasta que el
-                  anfitrión acepte la solicitud.
-                </p>
+                <p>{t.confirmacion}</p>
+                <p>{t.noConfirmada}</p>
 
                 <a
                   className="boton"
@@ -631,21 +748,21 @@ export default function Calendario() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Escribir al anfitrión por WhatsApp
+                  {t.whatsapp}
                 </a>
               </div>
             ) : (
               <form onSubmit={enviar} noValidate>
                 <div className="reserva-grupo">
-                  <h3>Fechas y huéspedes</h3>
+                  <h3>{t.fechasHuespedes}</h3>
 
                   <div className="reserva-grid reserva-grid-dos">
-                    {campo('Entrada *', 'check_in', 'date', {
+                    {campo(t.entrada, 'check_in', 'date', {
                       min: HOY,
                       required: true,
                     })}
 
-                    {campo('Salida *', 'check_out', 'date', {
+                    {campo(t.salida, 'check_out', 'date', {
                       min: sumar(datos.check_in || HOY, 1),
                       max: datos.check_in
                         ? sumar(datos.check_in, MAX_NOCHES)
@@ -655,48 +772,46 @@ export default function Calendario() {
                   </div>
 
                   <div className="reserva-grid reserva-grid-tres">
-                    {campo('Adultos *', 'adults', 'number', {
+                    {campo(t.adultos, 'adults', 'number', {
                       min: 1,
                       max: MAX_HUESPEDES,
                       required: true,
                     })}
 
-                    {campo('Niños', 'children', 'number', {
+                    {campo(t.ninos, 'children', 'number', {
                       min: 0,
                       max: MAX_HUESPEDES - 1,
                     })}
 
-                    {campo('Bebés (máximo 2)', 'babies', 'number', {
+                    {campo(t.bebes, 'babies', 'number', {
                       min: 0,
                       max: MAX_BEBES,
                       step: 1,
                     })}
                   </div>
 
-                  <p className="reserva-nota">
-                    La estancia máxima permitida es de {MAX_NOCHES} noches.
-                  </p>
+                  <p className="reserva-nota">{t.estanciaMaxima}</p>
                 </div>
 
                 <div className="reserva-grupo">
-                  <h3>Datos del solicitante</h3>
+                  <h3>{t.datosSolicitante}</h3>
 
                   <div className="reserva-grid reserva-grid-dos">
-                    {campo('Nombre completo *', 'guest_name', 'text', {
+                    {campo(t.nombre, 'guest_name', 'text', {
                       required: true,
                       autoComplete: 'name',
-                      placeholder: 'Tu nombre y apellidos',
+                      placeholder: t.nombrePlaceholder,
                     })}
 
                     <label className="reserva-campo">
-                      <span>País de residencia *</span>
+                      <span>{t.pais}</span>
                       <input
                         type="text"
                         list="lista-paises-reserva"
                         value={busquedaPais}
                         onChange={cambiarPais}
                         onBlur={() => {
-                          const coincidencia = PAISES.find(
+                          const coincidencia = paises.find(
                             (pais) =>
                               normalizar(pais.nombre) ===
                               normalizar(busquedaPais)
@@ -706,17 +821,14 @@ export default function Calendario() {
                             seleccionarPais(coincidencia)
                           }
                         }}
-                        placeholder="Busca tu país..."
+                        placeholder={t.buscarPais}
                         autoComplete="country-name"
                         aria-invalid={Boolean(errores.residence_country)}
                       />
 
                       <datalist id="lista-paises-reserva">
                         {paisesFiltrados.map((pais) => (
-                          <option
-                            key={pais.codigo}
-                            value={pais.nombre}
-                          />
+                          <option key={pais.codigo} value={pais.nombre} />
                         ))}
                       </datalist>
 
@@ -730,9 +842,7 @@ export default function Calendario() {
 
                   <div className="reserva-grid reserva-grid-telefono">
                     <div className="reserva-campo reserva-prefijo-contenedor">
-                      <label htmlFor="busqueda-prefijo">
-                        Prefijo internacional *
-                      </label>
+                      <label htmlFor="busqueda-prefijo">{t.prefijo}</label>
 
                       <input
                         id="busqueda-prefijo"
@@ -748,7 +858,7 @@ export default function Calendario() {
                             setMostrarPaisesPrefijo(false)
                           }, 150)
                         }}
-                        placeholder="Selecciona un país o prefijo..."
+                        placeholder={t.seleccionarPrefijo}
                         autoComplete="off"
                         role="combobox"
                         aria-expanded={mostrarPaisesPrefijo}
@@ -781,7 +891,7 @@ export default function Calendario() {
 
                           {paisesPrefijoFiltrados.length === 0 && (
                             <p className="reserva-sin-resultados">
-                              No se encontraron países.
+                              {t.paisesNoEncontrados}
                             </p>
                           )}
                         </div>
@@ -789,16 +899,14 @@ export default function Calendario() {
                     </div>
 
                     <div className="reserva-campo">
-                      <label htmlFor="telefono-reserva">
-                        Teléfono o WhatsApp *
-                      </label>
+                      <label htmlFor="telefono-reserva">{t.telefono}</label>
                       <input
                         id="telefono-reserva"
                         name="guest_phone"
                         type="tel"
                         value={datos.guest_phone}
                         onChange={cambiar}
-                        placeholder="Número de teléfono"
+                        placeholder={t.telefonoPlaceholder}
                         autoComplete="tel-national"
                         required
                         aria-invalid={Boolean(errores.guest_phone)}
@@ -811,19 +919,19 @@ export default function Calendario() {
                     </div>
                   </div>
 
-                  {campo('Correo electrónico (opcional)', 'guest_email', 'email', {
+                  {campo(t.correo, 'guest_email', 'email', {
                     autoComplete: 'email',
-                    placeholder: 'correo@ejemplo.com',
+                    placeholder: 'name@example.com',
                   })}
 
                   <label className="reserva-campo">
-                    <span>Comentarios (opcional)</span>
+                    <span>{t.comentarios}</span>
                     <textarea
                       name="message"
                       value={datos.message}
                       onChange={cambiar}
                       rows={3}
-                      placeholder="¿Hay algo que debamos saber sobre tu estancia?"
+                      placeholder={t.comentariosPlaceholder}
                     />
                   </label>
                 </div>
@@ -839,20 +947,11 @@ export default function Calendario() {
                   type="submit"
                   disabled={enviando}
                 >
-                  {enviando
-                    ? 'Enviando solicitud…'
-                    : 'Enviar solicitud de reserva'}
+                  {enviando ? t.enviando : t.enviar}
                 </button>
 
-                <p className="reserva-nota">
-                  Tu solicitud será revisada y nos pondremos en contacto
-                  contigo para confirmar la disponibilidad.
-                </p>
-
-                <p className="reserva-privacidad">
-                  Tus datos se utilizarán únicamente para gestionar tu
-                  solicitud de alojamiento y contactar contigo.
-                </p>
+                <p className="reserva-nota">{t.nota}</p>
+                <p className="reserva-privacidad">{t.privacidad}</p>
               </form>
             )}
           </div>

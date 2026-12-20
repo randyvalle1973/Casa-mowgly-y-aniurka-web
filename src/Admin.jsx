@@ -19,6 +19,9 @@ import {
   MessageSquare,
   Clock,
   Ban,
+  ChevronLeft,
+  ChevronRight,
+  Star,
 } from 'lucide-react'
 
 import { supabase } from './supabase'
@@ -68,6 +71,59 @@ const formatearFechaSolicitud = (fecha) => {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(fecha))
+}
+
+// --------------------------------------------------
+// FUNCIONES DE FECHAS DEL CALENDARIO
+// --------------------------------------------------
+
+const fechaLocalISO = (fecha) => {
+  const anio = fecha.getFullYear()
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0')
+  const dia = String(fecha.getDate()).padStart(2, '0')
+
+  return `${anio}-${mes}-${dia}`
+}
+
+const sumarDias = (fecha, cantidad) => {
+  const [anio, mes, dia] = fecha.split('-').map(Number)
+
+  const resultado = new Date(Date.UTC(anio, mes - 1, dia + cantidad))
+
+  return resultado.toISOString().slice(0, 10)
+}
+
+const compararFechas = (a, b) => {
+  if (a < b) return -1
+  if (a > b) return 1
+  return 0
+}
+
+const fechaDentroDeRango = (fecha, inicio, fin) => {
+  return fecha >= inicio && fecha < fin
+}
+
+const obtenerNombreMes = (fecha) => {
+  return new Intl.DateTimeFormat('es-ES', {
+    month: 'long',
+    year: 'numeric',
+  }).format(fecha)
+}
+
+const obtenerDiasMes = (fecha) => {
+  const anio = fecha.getFullYear()
+  const mes = fecha.getMonth()
+
+  const primerDia = new Date(anio, mes, 1)
+  const cantidadDias = new Date(anio, mes + 1, 0).getDate()
+
+  // Lunes = 0, domingo = 6
+  const desplazamiento = (primerDia.getDay() + 6) % 7
+
+  return [
+    ...Array(desplazamiento).fill(null),
+    ...Array.from({ length: cantidadDias }, (_, i) => i + 1),
+  ]
 }
 
 // --------------------------------------------------
@@ -154,6 +210,8 @@ export default function Admin({ onExit }) {
   const [seccion, setSeccion] = useState('reservas')
   const [reservas, setReservas] = useState([])
   const [fotos, setFotos] = useState([])
+  const [resenas, setResenas] = useState([])
+  const [cargandoResenas, setCargandoResenas] = useState(false)
 
   const [categoria, setCategoria] = useState('habitacion')
   const [archivo, setArchivo] = useState(null)
@@ -163,6 +221,15 @@ export default function Admin({ onExit }) {
   const [mensaje, setMensaje] = useState('')
   const [filtro, setFiltro] = useState('todas')
   const [filtroReservas, setFiltroReservas] = useState('todas')
+
+  // Estado del calendario administrativo
+  const [bloqueos, setBloqueos] = useState([])
+  const [mesCalendario, setMesCalendario] = useState(
+    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  )
+  const [fechaInicioBloqueo, setFechaInicioBloqueo] = useState('')
+  const [fechaFinBloqueo, setFechaFinBloqueo] = useState('')
+  const [procesandoBloqueo, setProcesandoBloqueo] = useState(false)
 
   const inputArchivo = useRef(null)
 
@@ -239,6 +306,8 @@ export default function Admin({ onExit }) {
           setEsAdmin(false)
           setReservas([])
           setFotos([])
+          setBloqueos([])
+          setResenas([])
         }
       }
     )
@@ -258,6 +327,8 @@ export default function Admin({ onExit }) {
 
     cargarReservas()
     cargarGaleria()
+    cargarBloqueos()
+    cargarResenas()
 
     const canal = supabase
       .channel('reservas-administracion')
@@ -272,10 +343,37 @@ export default function Admin({ onExit }) {
           cargarReservas()
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'blocked_dates',
+        },
+        () => {
+          cargarBloqueos()
+        }
+      )
+      .subscribe()
+
+    const canalResenas = supabase
+      .channel('resenas-administracion')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'reviews',
+        },
+        () => {
+          cargarResenas()
+        }
+      )
       .subscribe()
 
     return () => {
       supabase.removeChannel(canal)
+      supabase.removeChannel(canalResenas)
     }
   }, [esAdmin])
 
@@ -338,6 +436,337 @@ export default function Admin({ onExit }) {
     }
 
     setFotos(data || [])
+  }
+
+  // --------------------------------------------------
+  // GESTIÓN DE RESEÑAS
+  // --------------------------------------------------
+
+  const cargarResenas = async () => {
+    setCargandoResenas(true)
+
+    const { data, error: errorResenas } = await supabase
+      .from('reviews')
+      .select('*')
+      .order('created_at', { ascending: false })
+
+    if (errorResenas) {
+      setMensaje('Error al cargar reseñas: ' + errorResenas.message)
+    } else {
+      setResenas(data || [])
+    }
+
+    setCargandoResenas(false)
+  }
+
+  const eliminarResena = async (resena) => {
+    const confirmar = window.confirm(
+      `¿Quieres eliminar la reseña de ${resena.guest_name}?\n\nEsta acción no se puede deshacer.`
+    )
+
+    if (!confirmar) return
+
+    setCargandoResenas(true)
+    setMensaje('')
+
+    const { error: errorEliminacion } = await supabase
+      .from('reviews')
+      .delete()
+      .eq('id', resena.id)
+
+    if (errorEliminacion) {
+      setMensaje(
+        'No se pudo eliminar la reseña: ' + errorEliminacion.message
+      )
+    } else {
+      setMensaje('Reseña eliminada correctamente.')
+      await cargarResenas()
+    }
+
+    setCargandoResenas(false)
+  }
+
+  // --------------------------------------------------
+  // GESTIÓN DE BLOQUEOS Y CALENDARIO
+  // --------------------------------------------------
+
+  const cargarBloqueos = async () => {
+    const { data, error: errorBloqueos } = await supabase
+      .from('blocked_dates')
+      .select('*')
+      .order('start_date', { ascending: true })
+
+    if (errorBloqueos) {
+      setMensaje(
+        'No se pudieron cargar los bloqueos. Comprueba los permisos de lectura de blocked_dates: ' +
+        errorBloqueos.message
+      )
+      return
+    }
+
+    setBloqueos(data || [])
+  }
+
+  const seleccionarDiaCalendario = (fecha) => {
+    if (!fechaInicioBloqueo || fechaFinBloqueo) {
+      setFechaInicioBloqueo(fecha)
+      setFechaFinBloqueo('')
+      return
+    }
+
+    if (compararFechas(fecha, fechaInicioBloqueo) < 0) {
+      setFechaInicioBloqueo(fecha)
+      setFechaFinBloqueo('')
+      return
+    }
+
+    setFechaFinBloqueo(fecha)
+  }
+
+  const bloquearFechas = async () => {
+    if (!fechaInicioBloqueo) {
+      setMensaje('Selecciona al menos un día para bloquear.')
+      return
+    }
+
+    const fechaFinalSeleccionada = fechaFinBloqueo || fechaInicioBloqueo
+
+    if (compararFechas(fechaFinalSeleccionada, fechaInicioBloqueo) < 0) {
+      setMensaje('La fecha final no puede ser anterior a la inicial.')
+      return
+    }
+
+    // La interfaz selecciona ambos días de forma inclusiva.
+    // La base de datos utiliza el intervalo [inicio, fin).
+    // Por eso sumamos un día a la fecha final.
+    const fechaFinalExclusiva = sumarDias(fechaFinalSeleccionada, 1)
+
+    const descripcionRango =
+      fechaInicioBloqueo === fechaFinalSeleccionada
+        ? formatearFecha(fechaInicioBloqueo)
+        : `${formatearFecha(fechaInicioBloqueo)} al ${formatearFecha(fechaFinalSeleccionada)}`
+
+    if (!window.confirm(`¿Quieres bloquear ${descripcionRango}?`)) {
+      return
+    }
+
+    setProcesandoBloqueo(true)
+    setMensaje('')
+
+    const { error: errorBloqueo } = await supabase.rpc(
+      'admin_block_dates',
+      {
+        p_start_date: fechaInicioBloqueo,
+        p_end_date: fechaFinalExclusiva,
+      }
+    )
+
+    if (errorBloqueo) {
+      setMensaje('No se pudieron bloquear las fechas: ' + errorBloqueo.message)
+    } else {
+      setMensaje(`Fechas bloqueadas correctamente: ${descripcionRango}.`)
+      setFechaInicioBloqueo('')
+      setFechaFinBloqueo('')
+      await cargarBloqueos()
+    }
+
+    setProcesandoBloqueo(false)
+  }
+
+  const desbloquearFechas = async (bloqueo) => {
+    const ultimoDia = sumarDias(bloqueo.end_date, -1)
+
+    const descripcionRango =
+      bloqueo.start_date === ultimoDia
+        ? formatearFecha(bloqueo.start_date)
+        : `${formatearFecha(bloqueo.start_date)} al ${formatearFecha(ultimoDia)}`
+
+    if (!window.confirm(`¿Quieres desbloquear ${descripcionRango}?`)) {
+      return
+    }
+
+    setProcesandoBloqueo(true)
+    setMensaje('')
+
+    const { error: errorDesbloqueo } = await supabase.rpc(
+      'admin_unblock_dates',
+      {
+        p_start_date: bloqueo.start_date,
+        p_end_date: bloqueo.end_date,
+      }
+    )
+
+    if (errorDesbloqueo) {
+      setMensaje('No se pudieron desbloquear las fechas: ' + errorDesbloqueo.message)
+    } else {
+      setMensaje(`Fechas desbloqueadas correctamente: ${descripcionRango}.`)
+      await cargarBloqueos()
+    }
+
+    setProcesandoBloqueo(false)
+  }
+
+  const cambiarMes = (cantidad) => {
+    setMesCalendario((actual) => (
+      new Date(actual.getFullYear(), actual.getMonth() + cantidad, 1)
+    ))
+  }
+
+  const obtenerEstadoDia = (fecha) => {
+    const reservaConfirmada = reservas.find((reserva) =>
+      reserva.status === 'confirmed' &&
+      fechaDentroDeRango(fecha, reserva.check_in, reserva.check_out)
+    )
+
+    if (reservaConfirmada) return 'confirmado'
+
+    const bloqueo = bloqueos.find((item) =>
+      fechaDentroDeRango(fecha, item.start_date, item.end_date)
+    )
+
+    if (bloqueo) return 'bloqueado'
+
+    const reservaPendiente = reservas.find((reserva) =>
+      reserva.status === 'pending' &&
+      fechaDentroDeRango(fecha, reserva.check_in, reserva.check_out)
+    )
+
+    if (reservaPendiente) return 'pendiente'
+
+    return 'disponible'
+  }
+
+  const renderCalendarioAdmin = () => {
+    const dias = obtenerDiasMes(mesCalendario)
+    const hoy = fechaLocalISO(new Date())
+
+    const estilosEstado = {
+      disponible: {
+        background: '#edf5e9',
+        color: '#365b35',
+        border: '1px solid #d3e5ca',
+      },
+      bloqueado: {
+        background: '#f9e5e2',
+        color: '#9a3029',
+        border: '1px solid #e9b9b2',
+      },
+      confirmado: {
+        background: '#e1ebf5',
+        color: '#315b80',
+        border: '1px solid #b9d0e4',
+      },
+      pendiente: {
+        background: '#fff2d8',
+        color: '#94631b',
+        border: '1px solid #eed8a8',
+      },
+    }
+
+    return (
+      <div className="admin-calendario-contenedor">
+        <div className="admin-calendario-cabecera">
+          <button
+            type="button"
+            className="admin-boton-secundario"
+            onClick={() => cambiarMes(-1)}
+            aria-label="Mes anterior"
+          >
+            <ChevronLeft size={19} />
+          </button>
+
+          <h3>{obtenerNombreMes(mesCalendario)}</h3>
+
+          <button
+            type="button"
+            className="admin-boton-secundario"
+            onClick={() => cambiarMes(1)}
+            aria-label="Mes siguiente"
+          >
+            <ChevronRight size={19} />
+          </button>
+        </div>
+
+        <div className="admin-calendario-grid">
+          {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((dia) => (
+            <div className="admin-calendario-dia-semana" key={dia}>
+              {dia}
+            </div>
+          ))}
+
+          {dias.map((dia, indice) => {
+            if (!dia) {
+              return (
+                <div
+                  className="admin-calendario-vacio"
+                  key={`vacio-${indice}`}
+                />
+              )
+            }
+
+            const fecha = fechaLocalISO(
+              new Date(
+                mesCalendario.getFullYear(),
+                mesCalendario.getMonth(),
+                dia
+              )
+            )
+
+            const estado = obtenerEstadoDia(fecha)
+            const seleccionado =
+              fecha === fechaInicioBloqueo ||
+              fecha === fechaFinBloqueo ||
+              (
+                fechaInicioBloqueo &&
+                fechaFinBloqueo &&
+                fecha > fechaInicioBloqueo &&
+                fecha < fechaFinBloqueo
+              )
+
+            const esHoy = fecha === hoy
+
+            return (
+              <button
+                type="button"
+                key={fecha}
+                className={`admin-calendario-fecha ${seleccionado ? 'seleccionada' : ''}`}
+                style={{
+                  ...estilosEstado[estado],
+                  ...(seleccionado
+                    ? {
+                        outline: '3px solid #667b55',
+                        outlineOffset: '-3px',
+                      }
+                    : {}),
+                  ...(esHoy
+                    ? {
+                        fontWeight: 800,
+                        textDecoration: 'underline',
+                      }
+                    : {}),
+                }}
+                onClick={() => seleccionarDiaCalendario(fecha)}
+                title={`${formatearFecha(fecha)} · ${{
+                  disponible: 'Disponible',
+                  bloqueado: 'Bloqueado manualmente',
+                  confirmado: 'Reserva confirmada',
+                  pendiente: 'Solicitud pendiente',
+                }[estado]}`}
+              >
+                {dia}
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="admin-calendario-leyenda">
+          <span><i style={{ background: '#edf5e9' }} /> Disponible</span>
+          <span><i style={{ background: '#f9e5e2' }} /> Bloqueado</span>
+          <span><i style={{ background: '#e1ebf5' }} /> Confirmado</span>
+          <span><i style={{ background: '#fff2d8' }} /> Pendiente</span>
+        </div>
+      </div>
+    )
   }
 
   // --------------------------------------------------
@@ -413,45 +842,45 @@ export default function Admin({ onExit }) {
   // --------------------------------------------------
 
   const limpiarHistorial = async () => {
-  const finalizadas = reservas.filter(
-    (reserva) =>
-      reserva.status === 'rejected' ||
-      reserva.status === 'cancelled'
-  )
-
-  if (finalizadas.length === 0) {
-    setMensaje('No hay reservas rechazadas o canceladas para eliminar.')
-    return
-  }
-
-  const confirmar = window.confirm(
-    `Vas a eliminar permanentemente ${finalizadas.length} reservas finalizadas.\n\n` +
-    'Solo se eliminarán las rechazadas y canceladas.\n' +
-    'Las pendientes y confirmadas se conservarán.\n\n' +
-    'Esta acción no se puede deshacer.\n\n¿Quieres continuar?'
-  )
-
-  if (!confirmar) return
-
-  setCargando(true)
-  setMensaje('Limpiando historial...')
-
-  const { data, error: errorLimpieza } = await supabase.rpc(
-    'clear_reservation_history'
-  )
-
-  if (errorLimpieza) {
-    setMensaje('No se pudo limpiar el historial: ' + errorLimpieza.message)
-  } else {
-    setMensaje(
-      `Historial limpiado correctamente. Se eliminaron ${data} reservas finalizadas.`
+    const finalizadas = reservas.filter(
+      (reserva) =>
+        reserva.status === 'rejected' ||
+        reserva.status === 'cancelled'
     )
 
-    await cargarReservas()
-  }
+    if (finalizadas.length === 0) {
+      setMensaje('No hay reservas rechazadas o canceladas para eliminar.')
+      return
+    }
 
-  setCargando(false)
-}
+    const confirmar = window.confirm(
+      `Vas a eliminar permanentemente ${finalizadas.length} reservas finalizadas.\n\n` +
+      'Solo se eliminarán las rechazadas y canceladas.\n' +
+      'Las pendientes y confirmadas se conservarán.\n\n' +
+      'Esta acción no se puede deshacer.\n\n¿Quieres continuar?'
+    )
+
+    if (!confirmar) return
+
+    setCargando(true)
+    setMensaje('Limpiando historial...')
+
+    const { data, error: errorLimpieza } = await supabase.rpc(
+      'clear_reservation_history'
+    )
+
+    if (errorLimpieza) {
+      setMensaje('No se pudo limpiar el historial: ' + errorLimpieza.message)
+    } else {
+      setMensaje(
+        `Historial limpiado correctamente. Se eliminaron ${data} reservas finalizadas.`
+      )
+
+      await cargarReservas()
+    }
+
+    setCargando(false)
+  }
 
   const reservasFiltradas = filtroReservas === 'todas'
     ? reservas
@@ -615,7 +1044,7 @@ export default function Admin({ onExit }) {
     return (
       <main className="admin-login">
         <div className="admin-login-tarjeta">
-          <img src="/logo.png" alt="Casa Mowgly y Aniurka" />
+          <img src="/logo.webp" alt="Casa Mowgly y Aniurka" />
           <span className="admin-sobrelinea">CASA MOWGLY Y ANIURKA</span>
           <h1>Administración</h1>
           <p>Inicia sesión para gestionar las reservas y la galería.</p>
@@ -669,7 +1098,7 @@ export default function Admin({ onExit }) {
     <main className="admin-panel">
       <header className="admin-cabecera">
         <div className="admin-identidad">
-          <img src="/logo.png" alt="" />
+          <img src="/logo.webp" alt="" />
           <div>
             <span>CASA MOWGLY Y ANIURKA</span>
             <h1>Panel de administración</h1>
@@ -705,6 +1134,27 @@ export default function Admin({ onExit }) {
         >
           <Images size={18} />
           Galería
+        </button>
+
+        <button
+          className={seccion === 'calendario' ? 'activa' : ''}
+          onClick={() => setSeccion('calendario')}
+        >
+          <CalendarDays size={18} />
+          Calendario
+        </button>
+
+        <button
+          className={seccion === 'resenas' ? 'activa' : ''}
+          onClick={() => setSeccion('resenas')}
+        >
+          <Star size={18} />
+          Reseñas
+          {resenas.length > 0 && (
+            <span className="admin-pestana-contador">
+              {resenas.length}
+            </span>
+          )}
         </button>
       </nav>
 
@@ -1119,6 +1569,283 @@ export default function Admin({ onExit }) {
               })}
             </div>
           )}
+        </section>
+      )}
+
+      {/* RESEÑAS */}
+
+      {seccion === 'resenas' && (
+        <section className="admin-seccion">
+          <div className="admin-titulo-seccion">
+            <div>
+              <span className="admin-sobrelinea">
+                OPINIONES DE LOS HUÉSPEDES
+              </span>
+              <h2>Reseñas publicadas</h2>
+              <p>
+                Consulta las opiniones que los huéspedes han compartido
+                públicamente sobre Casa Mowgly y Aniurka.
+              </p>
+            </div>
+
+            <button
+              className="admin-boton-secundario"
+              onClick={cargarResenas}
+              disabled={cargandoResenas}
+            >
+              <RefreshCw size={16} />
+              Actualizar
+            </button>
+          </div>
+
+          <div className="admin-contadores">
+            <div>
+              <strong>{resenas.length}</strong>
+              <span>Reseñas publicadas</span>
+            </div>
+
+            <div>
+              <strong>
+                {resenas.length
+                  ? (
+                      resenas.reduce(
+                        (total, resena) => total + Number(resena.rating),
+                        0
+                      ) / resenas.length
+                    ).toFixed(1)
+                  : '—'}
+              </strong>
+              <span>Valoración media</span>
+            </div>
+          </div>
+
+          {cargandoResenas && resenas.length === 0 ? (
+            <div className="admin-vacio">
+              <RefreshCw size={35} />
+              <h3>Cargando reseñas...</h3>
+            </div>
+          ) : resenas.length === 0 ? (
+            <div className="admin-vacio">
+              <MessageSquare size={35} />
+              <h3>Todavía no hay reseñas</h3>
+              <p>
+                Las opiniones que publiquen tus huéspedes aparecerán aquí
+                automáticamente.
+              </p>
+            </div>
+          ) : (
+            <div className="admin-resenas">
+              {resenas.map((resena) => (
+                <article
+                  className="admin-resena"
+                  key={resena.id}
+                >
+                  <div className="admin-resena-cabecera">
+                    <div>
+                      <h3>{resena.guest_name}</h3>
+                      <span>
+                        {formatearFechaSolicitud(resena.created_at)}
+                      </span>
+                    </div>
+
+                    <div
+                      className="admin-resena-estrellas"
+                      aria-label={`${resena.rating} de 5 estrellas`}
+                    >
+                      {Array.from({ length: 5 }, (_, i) => (
+                        <Star
+                          key={i}
+                          size={18}
+                          fill={i < Number(resena.rating) ? '#C69B42' : 'none'}
+                          color="#C69B42"
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <p className="admin-resena-comentario">
+                    {resena.comment}
+                  </p>
+
+                  <div className="admin-resena-pie">
+                    <span>Publicada automáticamente</span>
+
+                    <button
+                      className="admin-rechazar"
+                      onClick={() => eliminarResena(resena)}
+                      disabled={cargandoResenas}
+                    >
+                      <Trash2 size={16} />
+                      Eliminar reseña
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* CALENDARIO ADMINISTRATIVO */}
+
+      {seccion === 'calendario' && (
+        <section className="admin-seccion">
+          <div className="admin-titulo-seccion">
+            <div>
+              <span className="admin-sobrelinea">
+                DISPONIBILIDAD DEL ALOJAMIENTO
+              </span>
+              <h2>Calendario de disponibilidad</h2>
+              <p>
+                Consulta las reservas y bloquea manualmente los días que no quieras ofrecer.
+              </p>
+            </div>
+
+            <button
+              className="admin-boton-secundario"
+              onClick={() => {
+                cargarReservas()
+                cargarBloqueos()
+              }}
+              disabled={procesandoBloqueo}
+            >
+              <RefreshCw size={16} />
+              Actualizar
+            </button>
+          </div>
+
+          <div className="admin-calendario-layout">
+            <div className="admin-calendario-principal">
+              {renderCalendarioAdmin()}
+
+              <div className="admin-calendario-ayuda">
+                <strong>Cómo seleccionar fechas</strong>
+                <p>
+                  Pulsa una fecha para elegir el primer día. Después pulsa otra
+                  para elegir el último día. Si quieres bloquear solamente un día,
+                  pulsa una sola fecha.
+                </p>
+                <p>
+                  El calendario muestra el día de salida de una reserva como
+                  disponible, ya que esa fecha no corresponde a una noche ocupada.
+                </p>
+              </div>
+            </div>
+
+            <aside className="admin-calendario-panel">
+              <div>
+                <span className="admin-sobrelinea">BLOQUEO MANUAL</span>
+                <h3>Bloquear fechas</h3>
+                <p>
+                  Selecciona un día o un intervalo para impedir que los huéspedes
+                  soliciten esas noches.
+                </p>
+              </div>
+
+              <label>
+                Fecha inicial
+                <input
+                  type="date"
+                  value={fechaInicioBloqueo}
+                  onChange={(e) => {
+                    setFechaInicioBloqueo(e.target.value)
+                    setFechaFinBloqueo('')
+                  }}
+                />
+              </label>
+
+              <label>
+                Fecha final
+                <input
+                  type="date"
+                  min={fechaInicioBloqueo || undefined}
+                  value={fechaFinBloqueo}
+                  onChange={(e) => setFechaFinBloqueo(e.target.value)}
+                />
+              </label>
+
+              <p className="admin-calendario-nota">
+                Si dejas vacía la fecha final, se bloqueará solamente el día inicial.
+                Ambas fechas se incluyen en la selección.
+              </p>
+
+              <button
+                type="button"
+                className="admin-boton-principal"
+                onClick={bloquearFechas}
+                disabled={!fechaInicioBloqueo || procesandoBloqueo}
+              >
+                <Ban size={17} />
+                {procesandoBloqueo ? 'Procesando...' : 'Bloquear fechas'}
+              </button>
+
+              <button
+                type="button"
+                className="admin-boton-secundario"
+                onClick={() => {
+                  setFechaInicioBloqueo('')
+                  setFechaFinBloqueo('')
+                }}
+                disabled={procesandoBloqueo}
+              >
+                Limpiar selección
+              </button>
+            </aside>
+          </div>
+
+          <div className="admin-bloqueos-lista">
+            <div className="admin-galeria-cabecera">
+              <div>
+                <h3>Fechas bloqueadas manualmente</h3>
+                <p>
+                  {bloqueos.length} {bloqueos.length === 1 ? 'bloqueo registrado' : 'bloqueos registrados'}
+                </p>
+              </div>
+            </div>
+
+            {bloqueos.length === 0 ? (
+              <div className="admin-vacio">
+                <Ban size={35} />
+                <h3>No hay fechas bloqueadas</h3>
+                <p>Los bloqueos manuales que crees aparecerán aquí.</p>
+              </div>
+            ) : (
+              <div className="admin-bloqueos-items">
+                {bloqueos.map((bloqueo) => {
+                  const ultimoDia = sumarDias(bloqueo.end_date, -1)
+
+                  return (
+                    <article
+                      className="admin-bloqueo-item"
+                      key={bloqueo.id}
+                    >
+                      <div>
+                        <span className="admin-bloqueo-etiqueta">
+                          <Ban size={15} /> BLOQUEO MANUAL
+                        </span>
+                        <strong>
+                          {formatearFecha(bloqueo.start_date)}
+                          {bloqueo.start_date !== ultimoDia
+                            ? ` — ${formatearFecha(ultimoDia)}`
+                            : ''}
+                        </strong>
+                      </div>
+
+                      <button
+                        className="admin-rechazar"
+                        type="button"
+                        onClick={() => desbloquearFechas(bloqueo)}
+                        disabled={procesandoBloqueo}
+                      >
+                        <Trash2 size={16} />
+                        Desbloquear
+                      </button>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </section>
       )}
 

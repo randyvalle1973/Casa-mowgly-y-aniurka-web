@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import {
   X,
@@ -9,54 +8,115 @@ import {
 } from 'lucide-react'
 
 import { supabase } from './supabase'
+import { useIdioma } from './i18n.jsx'
 import './Galeria.css'
 
 const SECCIONES = [
   {
     id: 'terraza compartida',
-    nombre: 'Terraza compartida',
-    descripcion: 'Disfruta de las vistas y del entorno natural de Viñales.'
+    es: {
+      nombre: 'Terraza compartida',
+      descripcion: 'Disfruta de las vistas y del entorno natural de Viñales.'
+    },
+    en: {
+      nombre: 'Shared terrace',
+      descripcion: 'Enjoy the views and natural surroundings of Viñales.'
+    }
   },
-
   {
     id: 'habitacion',
-    nombre: 'Habitación',
-    descripcion: 'Un rincón acogedor pensado para tu descanso.'
+    es: {
+      nombre: 'Habitación',
+      descripcion: 'Un rincón acogedor pensado para tu descanso.'
+    },
+    en: {
+      nombre: 'Bedroom',
+      descripcion: 'A cozy space designed for your comfort and rest.'
+    }
   },
-
   {
     id: 'baño',
-    nombre: 'Baño',
-    descripcion: 'Un espacio cuidado y preparado para tu comodidad.'
+    es: {
+      nombre: 'Baño',
+      descripcion: 'Un espacio cuidado y preparado para tu comodidad.'
+    },
+    en: {
+      nombre: 'Bathroom',
+      descripcion: 'A well-kept space prepared for your comfort.'
+    }
   },
-
   {
     id: 'patio compartido',
-    nombre: 'Patio compartido',
-    descripcion: 'Un espacio para disfrutar del aire libre y la tranquilidad.'
+    es: {
+      nombre: 'Patio compartido',
+      descripcion: 'Un espacio para disfrutar del aire libre y la tranquilidad.'
+    },
+    en: {
+      nombre: 'Shared patio',
+      descripcion: 'A place to enjoy the outdoors and peaceful surroundings.'
+    }
   },
   {
     id: 'sala compartida',
-    nombre: 'Sala compartida',
-    descripcion: 'Un espacio cómodo para relajarse y compartir.'
+    es: {
+      nombre: 'Sala compartida',
+      descripcion: 'Un espacio cómodo para relajarse y compartir.'
+    },
+    en: {
+      nombre: 'Shared living room',
+      descripcion: 'A comfortable space to relax and spend time together.'
+    }
   },
-  
 ]
 
-const limpiar = (texto = '') =>
-  texto
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+const normalizarCategoria = (texto = '') =>
+  String(texto)
+    .normalize('NFC')
     .trim()
-    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('es')
 
 export default function Galeria() {
+  const { idioma } = useIdioma()
+  const ingles = idioma === 'en'
+
+  const t = ingles
+    ? {
+        titulo: 'Our gallery',
+        intro: 'Every corner has something special. We invite you to discover our home and the spaces that will make your stay unforgettable.',
+        photo: 'photo',
+        photos: 'photos',
+        loading: 'Loading our gallery...',
+        error: 'We could not load the photographs. Please try again.',
+        retry: 'Try again',
+        emptyTitle: 'Photos coming soon',
+        emptyText: 'We are preparing our gallery to show you every corner of Casa Mowgly y Aniurka.',
+        close: 'Close photo',
+        previous: 'Previous photo',
+        next: 'Next photo',
+        enlarge: 'Enlarge photo',
+      }
+    : {
+        titulo: 'Nuestra galería',
+        intro: 'Cada rincón tiene algo especial. Te invitamos a descubrir nuestra casa y los espacios que harán de tu estancia una experiencia inolvidable.',
+        photo: 'foto',
+        photos: 'fotos',
+        loading: 'Cargando nuestra galería...',
+        error: 'No se pudieron cargar las fotografías. Inténtelo de nuevo.',
+        retry: 'Volver a intentar',
+        emptyTitle: 'Pronto habrá fotografías',
+        emptyText: 'Estamos preparando nuestra galería para mostrarte cada rincón de Casa Mowgly y Aniurka.',
+        close: 'Cerrar fotografía',
+        previous: 'Fotografía anterior',
+        next: 'Fotografía siguiente',
+        enlarge: 'Ampliar fotografía',
+      }
+
   const [fotos, setFotos] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [seleccionada, setSeleccionada] = useState(null)
 
-  // Cargar las fotografías públicas de Supabase.
   useEffect(() => {
     let activa = true
 
@@ -73,7 +133,7 @@ export default function Galeria() {
       if (!activa) return
 
       if (errorCarga) {
-        setError('No se pudieron cargar las fotografías. Inténtelo de nuevo.')
+        setError(t.error)
         setFotos([])
       } else {
         setFotos(data || [])
@@ -89,7 +149,6 @@ export default function Galeria() {
     }
   }, [])
 
-  // Animaciones de aparición al entrar en pantalla.
   useEffect(() => {
     const elementos = document.querySelectorAll(
       '.pagina-galeria [data-galeria-anim]'
@@ -127,9 +186,8 @@ export default function Galeria() {
     })
 
     return () => observador.disconnect()
-  }, [fotos, cargando])
+  }, [fotos, cargando, idioma])
 
-  // Obtener la dirección pública de cada fotografía.
   const obtenerUrl = (foto) => {
     if (!foto.storage_path) return ''
 
@@ -139,36 +197,34 @@ export default function Galeria() {
       .data.publicUrl
   }
 
-  // Organizar las fotografías en las secciones fijas.
- const normalizarCategoria = (texto = '') =>
-  String(texto)
-    .normalize('NFC')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLocaleLowerCase('es')
+  const textoFoto = (foto, campo) => {
+    if (ingles) {
+      const traducido = campo === 'caption'
+        ? foto.caption_en
+        : foto.alt_text_en
 
-const fotosPorSeccion = (seccion) => {
-  const categoriaBuscada = normalizarCategoria(seccion.id)
+      if (traducido?.trim()) return traducido
+    }
 
-  return fotos.filter(
-    (foto) => normalizarCategoria(foto.category) === categoriaBuscada
-  )
-}
-
-  // Abrir una fotografía.
-  const abrirFoto = (foto, seccion) => {
-    setSeleccionada({
-      foto,
-      seccion,
-    })
+    return foto[campo] || ''
   }
 
-  // Cerrar el lightbox.
+  const fotosPorSeccion = (seccion) => {
+    const categoriaBuscada = normalizarCategoria(seccion.id)
+
+    return fotos.filter(
+      (foto) => normalizarCategoria(foto.category) === categoriaBuscada
+    )
+  }
+
+  const abrirFoto = (foto, seccion) => {
+    setSeleccionada({ foto, seccion })
+  }
+
   const cerrarFoto = () => {
     setSeleccionada(null)
   }
 
-  // Navegar entre fotografías de la misma sección.
   const navegarFoto = (direccion) => {
     if (!seleccionada) return
 
@@ -186,7 +242,6 @@ const fotosPorSeccion = (seccion) => {
     })
   }
 
-  // Controles de teclado del lightbox.
   useEffect(() => {
     if (!seleccionada) return
 
@@ -207,47 +262,43 @@ const fotosPorSeccion = (seccion) => {
 
   const cantidadTotal = fotos.length
 
+  const seccionActual = (seccion) =>
+    ingles ? seccion.en : seccion.es
+
+  const fotoSeleccionada = seleccionada?.foto
+  const seccionSeleccionada = seleccionada
+    ? seccionActual(seleccionada.seccion)
+    : null
+
   return (
     <section className="pagina-galeria">
-
-      {/* PRESENTACIÓN */}
       <header className="galeria-intro">
-        <span
-          className="galeria-sobrelinea"
-          data-galeria-anim
-        >
+        <span className="galeria-sobrelinea" data-galeria-anim>
           CASA MOWGLY Y ANIURKA
         </span>
 
-        <h1 data-galeria-anim>
-          Nuestra galería
-        </h1>
+        <h1 data-galeria-anim>{t.titulo}</h1>
 
-        <p data-galeria-anim>
-          Cada rincón tiene algo especial. Te invitamos a descubrir
-          nuestra casa y los espacios que harán de tu estancia
-          una experiencia inolvidable.
-        </p>
+        <p data-galeria-anim>{t.intro}</p>
 
         {!cargando && !error && (
           <div className="galeria-contador" data-galeria-anim>
             <Images size={17} />
             <span>
-              {cantidadTotal} {cantidadTotal === 1 ? 'fotografía' : 'fotografías'}
+              {cantidadTotal}{' '}
+              {cantidadTotal === 1 ? t.photo : t.photos}
             </span>
           </div>
         )}
       </header>
 
-      {/* ESTADO DE CARGA */}
       {cargando && (
         <div className="galeria-estado">
           <span className="galeria-spinner" />
-          <p>Cargando nuestra galería...</p>
+          <p>{t.loading}</p>
         </div>
       )}
 
-      {/* ERROR */}
       {!cargando && error && (
         <div className="galeria-estado galeria-error">
           <p>{error}</p>
@@ -255,25 +306,21 @@ const fotosPorSeccion = (seccion) => {
             className="galeria-reintentar"
             onClick={() => window.location.reload()}
           >
-            Volver a intentar
+            {t.retry}
           </button>
         </div>
       )}
 
-      {/* GALERÍA */}
       {!cargando && !error && (
         <>
           {SECCIONES.map((seccion, indice) => {
             const lista = fotosPorSeccion(seccion)
+            const textos = seccionActual(seccion)
 
-            // No mostrar secciones que todavía no tengan fotografías.
             if (!lista.length) return null
 
             return (
-              <section
-                className="galeria-seccion"
-                key={seccion.id}
-              >
+              <section className="galeria-seccion" key={seccion.id}>
                 <div
                   className="galeria-seccion-cabecera"
                   data-galeria-anim
@@ -283,19 +330,23 @@ const fotosPorSeccion = (seccion) => {
                       {String(indice + 1).padStart(2, '0')}
                     </span>
 
-                    <h2>{seccion.nombre}</h2>
-
-                    <p>{seccion.descripcion}</p>
+                    <h2>{textos.nombre}</h2>
+                    <p>{textos.descripcion}</p>
                   </div>
 
                   <span className="galeria-total">
-                    {lista.length} {lista.length === 1 ? 'foto' : 'fotos'}
+                    {lista.length}{' '}
+                    {lista.length === 1 ? t.photo : t.photos}
                   </span>
                 </div>
 
                 <div className="galeria-cuadricula">
                   {lista.map((foto, fotoIndice) => {
                     const url = obtenerUrl(foto)
+                    const caption = textoFoto(foto, 'caption')
+                    const alt = textoFoto(foto, 'alt_text') ||
+                      caption ||
+                      textos.nombre
 
                     return (
                       <button
@@ -303,12 +354,12 @@ const fotosPorSeccion = (seccion) => {
                         key={foto.id}
                         type="button"
                         onClick={() => abrirFoto(foto, seccion)}
-                        aria-label={`Ampliar fotografía ${foto.alt_text || foto.caption || seccion.nombre}`}
+                        aria-label={`${t.enlarge}: ${alt}`}
                         data-galeria-anim
                       >
                         <img
                           src={url}
-                          alt={foto.alt_text || foto.caption || seccion.nombre}
+                          alt={alt}
                           loading="lazy"
                         />
 
@@ -316,9 +367,9 @@ const fotosPorSeccion = (seccion) => {
                           <Expand size={22} />
                         </span>
 
-                        {foto.caption && (
+                        {caption && (
                           <span className="galeria-pie-foto">
-                            {foto.caption}
+                            {caption}
                           </span>
                         )}
                       </button>
@@ -332,17 +383,13 @@ const fotosPorSeccion = (seccion) => {
           {cantidadTotal === 0 && (
             <div className="galeria-vacia">
               <Images size={38} strokeWidth={1.3} />
-              <h2>Pronto habrá fotografías</h2>
-              <p>
-                Estamos preparando nuestra galería para mostrarte
-                cada rincón de Casa Mowgly y Aniurka.
-              </p>
+              <h2>{t.emptyTitle}</h2>
+              <p>{t.emptyText}</p>
             </div>
           )}
         </>
       )}
 
-      {/* LIGHTBOX */}
       {seleccionada && (
         <div
           className="galeria-lightbox"
@@ -352,7 +399,7 @@ const fotosPorSeccion = (seccion) => {
           <button
             className="galeria-cerrar"
             onClick={cerrarFoto}
-            aria-label="Cerrar fotografía"
+            aria-label={t.close}
             type="button"
           >
             <X size={25} />
@@ -364,7 +411,7 @@ const fotosPorSeccion = (seccion) => {
               e.stopPropagation()
               navegarFoto(-1)
             }}
-            aria-label="Fotografía anterior"
+            aria-label={t.previous}
             type="button"
           >
             <ChevronLeft size={32} />
@@ -375,25 +422,26 @@ const fotosPorSeccion = (seccion) => {
             onClick={(e) => e.stopPropagation()}
           >
             <img
-              src={obtenerUrl(seleccionada.foto)}
+              src={obtenerUrl(fotoSeleccionada)}
               alt={
-                seleccionada.foto.alt_text ||
-                seleccionada.foto.caption ||
-                seleccionada.seccion.nombre
+                textoFoto(fotoSeleccionada, 'alt_text') ||
+                textoFoto(fotoSeleccionada, 'caption') ||
+                seccionSeleccionada.nombre
               }
             />
 
             <div className="galeria-lightbox-info">
               <div>
-                <span>{seleccionada.seccion.nombre}</span>
-                {seleccionada.foto.caption && (
-                  <p>{seleccionada.foto.caption}</p>
+                <span>{seccionSeleccionada.nombre}</span>
+
+                {textoFoto(fotoSeleccionada, 'caption') && (
+                  <p>{textoFoto(fotoSeleccionada, 'caption')}</p>
                 )}
               </div>
 
               <small>
                 {fotosPorSeccion(seleccionada.seccion).findIndex(
-                  (foto) => foto.id === seleccionada.foto.id
+                  (foto) => foto.id === fotoSeleccionada.id
                 ) + 1}
                 {' / '}
                 {fotosPorSeccion(seleccionada.seccion).length}
@@ -407,14 +455,13 @@ const fotosPorSeccion = (seccion) => {
               e.stopPropagation()
               navegarFoto(1)
             }}
-            aria-label="Fotografía siguiente"
+            aria-label={t.next}
             type="button"
           >
             <ChevronRight size={32} />
-         </button>
+          </button>
         </div>
-    )}
-
+      )}
     </section>
   )
 }
