@@ -1,5 +1,5 @@
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, lazy, Suspense } from 'react'
 import {
   Menu as MenuIcon,
   X,
@@ -8,14 +8,16 @@ import {
 } from 'lucide-react'
 
 import { supabase } from './supabase'
-import Calendario from './Calendario.jsx'
 import Inicio from './Inicio.jsx'
-import Galeria from './Galeria.jsx'
-import Contactenos from './Contactenos.jsx'
-import Admin from './Admin.jsx'
 import { IdiomaProvider, useIdioma } from './i18n.jsx'
 
 import './styles.css'
+
+// Carga diferida de las demás secciones
+const Calendario = lazy(() => import('./Calendario.jsx'))
+const Galeria = lazy(() => import('./Galeria.jsx'))
+const Contactenos = lazy(() => import('./Contactenos.jsx'))
+const Admin = lazy(() => import('./Admin.jsx'))
 
 const limpiar = (t = '') =>
   t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -33,6 +35,25 @@ function Bandera({ idioma }) {
       srcSet={`https://flagcdn.com/w80/${codigo}.png 2x`}
       alt={idioma === 'es' ? 'Bandera de España' : 'Bandera del Reino Unido'}
     />
+  )
+}
+
+function CargandoSeccion() {
+  return (
+    <div
+      style={{
+        minHeight: '50vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: '#667B55',
+        fontSize: '14px',
+      }}
+      role="status"
+      aria-live="polite"
+    >
+      Cargando...
+    </div>
   )
 }
 
@@ -99,6 +120,7 @@ function AplicacionPublica() {
 
     const manejarHistorial = () => {
       const ruta = window.location.pathname.replace(/\/+$/, '')
+
       setVista(ruta === '/admin' ? 'admin' : 'inicio')
       setMenuAbierto(false)
       setIdiomaAbierto(false)
@@ -162,7 +184,9 @@ function AplicacionPublica() {
   if (vista === 'admin') {
     return (
       <div className="app">
-        <Admin onExit={salirAdmin} />
+        <Suspense fallback={<CargandoSeccion />}>
+          <Admin onExit={salirAdmin} />
+        </Suspense>
       </div>
     )
   }
@@ -176,7 +200,7 @@ function AplicacionPublica() {
           aria-label={textos.inicio}
         >
           <img
-            src="/logo.webp"
+            src="/logo.avif"
             alt="Casa Mowgly y Aniurka"
           />
 
@@ -277,20 +301,22 @@ function AplicacionPublica() {
       </nav>
 
       <main className={vista === 'calendario' ? 'vista-calendario' : vista}>
-        {vista === 'inicio' && (
-          <Inicio
-            fotos={fotos}
-            ir={ir}
-            urlFoto={urlFoto}
-            limpiar={limpiar}
-          />
-        )}
+        <Suspense fallback={<CargandoSeccion />}>
+          {vista === 'inicio' && (
+            <Inicio
+              fotos={fotos}
+              ir={ir}
+              urlFoto={urlFoto}
+              limpiar={limpiar}
+            />
+          )}
 
-        {vista === 'calendario' && <Calendario />}
+          {vista === 'calendario' && <Calendario />}
 
-        {vista === 'galeria' && <Galeria />}
+          {vista === 'galeria' && <Galeria />}
 
-        {vista === 'contacto' && <Contactenos />}
+          {vista === 'contacto' && <Contactenos />}
+        </Suspense>
       </main>
     </div>
   )

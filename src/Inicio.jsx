@@ -1,7 +1,5 @@
 
 import { useLayoutEffect, useEffect, useState, useRef } from 'react'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
 
 import {
   BedDouble, Mountain, Sun, MapPin, Sprout, Footprints,
@@ -222,19 +220,61 @@ function MapaUbicacion({ idioma }) {
   const contenedorMapa = useRef(null)
 
   useEffect(() => {
-    if (!contenedorMapa.current) return
+    const elemento = contenedorMapa.current
+    if (!elemento) return
 
-    const mapa = L.map(contenedorMapa.current, {
-      scrollWheelZoom: false
-    }).setView([22.615, -83.7075], 14)
+    let mapa = null
+    let cancelado = false
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      maxZoom: 19
-    }).addTo(mapa)
+    const observador = new IntersectionObserver(
+      async (entradas) => {
+        if (!entradas[0].isIntersecting) return
 
-    return () => mapa.remove()
+        observador.disconnect()
+
+        try {
+          const [, leaflet] = await Promise.all([
+            import('leaflet/dist/leaflet.css'),
+            import('leaflet')
+          ])
+
+          if (cancelado || !contenedorMapa.current) return
+
+          const L = leaflet.default
+
+          mapa = L.map(contenedorMapa.current, {
+            scrollWheelZoom: false
+          }).setView([22.615, -83.7075], 14)
+
+          L.tileLayer(
+            'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            {
+              attribution:
+                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+              maxZoom: 19
+            }
+          ).addTo(mapa)
+
+        } catch (error) {
+          console.error('Error cargando el mapa:', error)
+        }
+      },
+      {
+        rootMargin: '200px',
+        threshold: 0
+      }
+    )
+
+    observador.observe(elemento)
+
+    return () => {
+      cancelado = true
+      observador.disconnect()
+
+      if (mapa) {
+        mapa.remove()
+      }
+    }
   }, [])
 
   return (
@@ -252,7 +292,8 @@ function MapaUbicacion({ idioma }) {
         height: '380px',
         borderRadius: '12px',
         overflow: 'hidden',
-        zIndex: 0
+        zIndex: 0,
+        background: '#E8E4DA'
       }}
     />
   )
@@ -364,9 +405,9 @@ export default function Inicio({ fotos = [], ir, urlFoto }) {
   const cerrarModal = () => setModalActivo(null)
 
   const paisajes = [
-    '/paisaje%201.webp',
-    '/paisaje%202.webp',
-    '/paisaje%203.webp'
+    '/paisaje%201.avif',
+    '/paisaje%202.avif',
+    '/paisaje%203.avif'
   ]
 
   const cambiarPaisaje = (direccion) => {
@@ -587,7 +628,7 @@ export default function Inicio({ fotos = [], ir, urlFoto }) {
           <div className="hero-imagen">
             <img
               className="portada"
-              src="/portada.webp"
+              src="/portada.avif"
               alt={
                 idioma === 'en'
                   ? 'Terrace at Casa Mowgly y Aniurka'
@@ -607,7 +648,7 @@ export default function Inicio({ fotos = [], ir, urlFoto }) {
         <div className="dos alojamiento-grid">
           <div className="alojamiento-imagen">
             <img
-              src="/casa.webp"
+              src="/casa.avif"
               alt="Casa Mowgly y Aniurka"
               loading="lazy"
               decoding="async"

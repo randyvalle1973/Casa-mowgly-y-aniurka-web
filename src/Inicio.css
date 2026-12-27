@@ -640,6 +640,17 @@ main {
   margin: 0 28px 30px;
   border-radius: 22px;
   overflow: hidden;
+
+  background-image:
+    linear-gradient(
+      rgba(35, 43, 35, 0.58),
+      rgba(35, 43, 35, 0.58)
+    ),
+    url('/portada.avif') !important;
+
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
 }
 
 /* Footer independiente, con bordes redondeados */

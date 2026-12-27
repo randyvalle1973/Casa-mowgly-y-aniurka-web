@@ -124,7 +124,7 @@ export default function Contactenos() {
 
         <div className="contacto-hero-imagen">
           <img
-            src="/contacto.webp"
+            src="/contacto.avif"
             alt={t.imageAlt}
             loading="lazy"
             decoding="async"

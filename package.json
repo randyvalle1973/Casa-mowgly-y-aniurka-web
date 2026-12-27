@@ -8,6 +8,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@jsquash/avif": "^2.1.1",
     "@supabase/supabase-js": "^2.45.0",
     "country-codes-list": "^3.2.0",
     "leaflet": "^1.9.4",

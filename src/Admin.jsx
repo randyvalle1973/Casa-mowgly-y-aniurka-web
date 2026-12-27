@@ -1,4 +1,4 @@
-
+import { encode as encodeAvif } from '@jsquash/avif'
 import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
@@ -126,6 +126,7 @@ const obtenerDiasMes = (fecha) => {
 // OPTIMIZACIÓN DE FOTOGRAFÍAS
 // --------------------------------------------------
 
+
 const optimizarFotografia = async (archivo) => {
   if (!archivo.type.startsWith('image/')) {
     throw new Error('El archivo seleccionado no es una imagen válida.')
@@ -143,15 +144,15 @@ const optimizarFotografia = async (archivo) => {
     imagen = await createImageBitmap(archivo)
 
     const MAX_DIMENSION = 1600
-    const CALIDAD = 0.82
+    const CALIDAD = 65
 
     const proporcion = Math.min(
       1,
       MAX_DIMENSION / Math.max(imagen.width, imagen.height)
     )
 
-    const ancho = Math.round(imagen.width * proporcion)
-    const alto = Math.round(imagen.height * proporcion)
+    const ancho = Math.max(1, Math.round(imagen.width * proporcion))
+    const alto = Math.max(1, Math.round(imagen.height * proporcion))
 
     const canvas = document.createElement('canvas')
     canvas.width = ancho
@@ -165,32 +166,49 @@ const optimizarFotografia = async (archivo) => {
 
     contexto.drawImage(imagen, 0, 0, ancho, alto)
 
-    const blob = await new Promise((resolve, reject) => {
-      canvas.toBlob(
-        (resultado) => {
-          if (resultado) {
-            resolve(resultado)
-          } else {
-            reject(new Error('No se pudo convertir la imagen a WebP.'))
-          }
-        },
-        'image/webp',
-        CALIDAD
-      )
+    const imageData = contexto.getImageData(
+      0,
+      0,
+      ancho,
+      alto
+    )
+
+    // Codificación AVIF real mediante WebAssembly.
+    const bufferAvif = await encodeAvif(imageData, {
+      quality: CALIDAD,
+      qualityAlpha: CALIDAD,
+      speed: 6,
+    })
+
+    if (!(bufferAvif instanceof ArrayBuffer) || bufferAvif.byteLength === 0) {
+      throw new Error('El codificador no pudo generar la imagen AVIF.')
+    }
+
+    const blob = new Blob([bufferAvif], {
+      type: 'image/avif',
     })
 
     const nombreBase = archivo.name.replace(/\.[^/.]+$/, '')
 
     return new File(
       [blob],
-      `${nombreBase}.webp`,
+      `${nombreBase}.avif`,
       {
-        type: 'image/webp',
+        type: 'image/avif',
         lastModified: Date.now(),
       }
     )
+  } catch (error) {
+    console.error('Error al convertir la fotografía a AVIF:', error)
+
+    throw new Error(
+      error.message ||
+      'No se pudo convertir la fotografía a AVIF.'
+    )
   } finally {
-    if (imagen) imagen.close()
+    if (imagen) {
+      imagen.close()
+    }
   }
 }
 
@@ -1299,7 +1317,7 @@ export default function Admin({ onExit }) {
       const tamanoOriginal = (archivo.size / 1024).toFixed(0)
       const tamanoOptimizado = (fotoOptimizada.size / 1024).toFixed(0)
 
-      const nombreArchivo = `${crypto.randomUUID()}.webp`
+      const nombreArchivo = `${crypto.randomUUID()}.avif`
       const ruta = `${categoriaElegida.folder}/${nombreArchivo}`
 
       setMensaje(
@@ -1311,7 +1329,7 @@ export default function Admin({ onExit }) {
         .upload(ruta, fotoOptimizada, {
           cacheControl: '3600',
           upsert: false,
-          contentType: 'image/webp',
+          contentType: 'image/avif',
         })
 
       if (errorStorage) {
@@ -1349,7 +1367,7 @@ export default function Admin({ onExit }) {
       )
 
       setMensaje(
-        `Fotografía subida correctamente en WebP. ${tamanoOriginal} KB → ${tamanoOptimizado} KB. Reducción: ${ahorro}%.`
+        `Fotografía subida correctamente en AviF. ${tamanoOriginal} KB → ${tamanoOptimizado} KB. Reducción: ${ahorro}%.`
       )
 
       setArchivo(null)
@@ -1426,7 +1444,7 @@ export default function Admin({ onExit }) {
     return (
       <main className="admin-login">
         <div className="admin-login-tarjeta">
-          <img src="/logo.webp" alt="Casa Mowgly y Aniurka" />
+          <img src="/logo.avif" alt="Casa Mowgly y Aniurka" />
           <span className="admin-sobrelinea">CASA MOWGLY Y ANIURKA</span>
           <h1>Administración</h1>
           <p>Inicia sesión para gestionar las reservas y la galería.</p>
@@ -1480,7 +1498,7 @@ export default function Admin({ onExit }) {
     <main className="admin-panel">
       <header className="admin-cabecera">
         <div className="admin-identidad">
-          <img src="/logo.webp" alt="" />
+          <img src="/logo.avif" alt="" />
           <div>
             <span>CASA MOWGLY Y ANIURKA</span>
             <h1>Panel de administración</h1>
@@ -1831,7 +1849,7 @@ export default function Admin({ onExit }) {
               <div>
                 <h3>Añadir fotografía</h3>
                 <p>
-                  Las imágenes se convierten automáticamente a WebP y se optimizan
+                  Las imágenes se convierten automáticamente avif y se optimizan
                   antes de subirlas a Supabase (máximo 1600 px, calidad 82 %).
                 </p>
               </div>
